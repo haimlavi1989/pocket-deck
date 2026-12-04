@@ -2,7 +2,7 @@ import ctypes
 import platform
 import time
 from contextlib import suppress
-from typing import Any
+from typing import Any, cast
 
 IS_WINDOWS = platform.system().lower() == "windows"
 VK_MEDIA_NEXT_TRACK = 0xB0
@@ -33,7 +33,7 @@ class _INPUT(ctypes.Structure):
 def _send_media_vk(vk: int) -> None:
     if not IS_WINDOWS:
         return
-    user32 = ctypes.windll.user32
+    user32: Any = cast(Any, ctypes).windll.user32
     extra = ctypes.c_ulong(0)
     down = _INPUT(
         type=1,
@@ -103,7 +103,6 @@ class MediaController:
 
             info = session.get_playback_info()
             status_code = int(info.playback_status) if info else 0
-            # GlobalSystemMediaTransportControlsSessionPlaybackStatus: 4 = PLAYING, 5 = PAUSED
             is_playing = status_code == 4
             status_map = {
                 0: "closed",

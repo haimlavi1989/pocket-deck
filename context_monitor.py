@@ -1,6 +1,6 @@
 import ctypes
 import platform
-from typing import Any
+from typing import Any, cast
 
 import psutil
 
@@ -26,7 +26,7 @@ class SystemContextMonitor:
             return {"process": "", "title": ""}
 
         try:
-            user32: Any = ctypes.windll.user32
+            user32: Any = cast(Any, ctypes).windll.user32
             hwnd: int = int(user32.GetForegroundWindow())
             if not hwnd:
                 return {"process": "", "title": ""}
