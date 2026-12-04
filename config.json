@@ -1,5 +1,5 @@
 {
-  "grid": { "cols": 4, "rows": 2 },
+  "grid": { "cols": 4, "rows": 3 },
   "audio_bar": [
     { "id": "vol_mute", "label": "Mute", "icon": "volume-x", "type": "hotkey", "payload": ["volumemute"] },
     { "id": "vol_down", "label": "Vol -", "icon": "volume-1", "type": "hotkey", "payload": ["volumedown"] },
@@ -7,22 +7,29 @@
     { "id": "media_play", "label": "Play / Pause", "icon": "play", "type": "hotkey", "payload": ["playpause"] }
   ],
   "buttons": [
-    { "id": "open_gemini", "label": "Gemini", "sublabel": "AI CHAT", "icon": "sparkles", "color": "#3b82f6", "type": "url", "payload": "https://gemini.google.com" },
-    { "id": "voice_type", "label": "Voice Type", "sublabel": "WIN + H", "icon": "mic", "color": "#ef4444", "type": "hotkey", "payload": ["win", "h"] },
-    { "id": "screenshot", "label": "Screenshot", "sublabel": "SNIP", "icon": "scissors", "color": "#f59e0b", "type": "hotkey", "payload": ["win", "shift", "s"] },
-    { "id": "open_ide", "label": "Cursor IDE", "sublabel": "EDITOR", "icon": "code-2", "color": "#10b981", "type": "app", "payload": { "windows": "cursor", "darwin": "Cursor", "linux": "cursor" } },
-    { "id": "open_terminal", "label": "Terminal", "sublabel": "SHELL", "icon": "terminal", "color": "#64748b", "type": "app", "payload": { "windows": "wt", "darwin": "Terminal", "linux": "x-terminal-emulator" } },
-    { "id": "open_notebooklm", "label": "NotebookLM", "sublabel": "RESEARCH", "icon": "book-open", "color": "#06b6d4", "type": "url", "payload": "https://notebooklm.google.com" },
-    { "id": "work_mode", "label": "Work Mode", "sublabel": "MACRO", "icon": "rocket", "color": "#6366f1", "type": "macro", "payload": ["open_ide", "open_terminal", "open_gemini"] },
-    { "id": "lock_pc", "label": "Lock PC", "sublabel": "SYSTEM", "icon": "lock", "color": "#dc2626", "type": "lock", "payload": null },
+    { "id": "open_gemini", "label": "Gemini", "sublabel": "AI", "icon": "sparkles", "color": "#38bdf8", "type": "url", "payload": "https://gemini.google.com" },
+    { "id": "open_ide", "label": "Cursor IDE", "sublabel": "CODE", "icon": "code-2", "color": "#10b981", "type": "app", "payload": { "windows": "cursor", "darwin": "Cursor", "linux": "cursor" } },
+    { "id": "open_terminal", "label": "Terminal", "sublabel": "SHELL", "icon": "terminal", "color": "#94a3b8", "type": "app", "payload": { "windows": "wt", "darwin": "Terminal", "linux": "x-terminal-emulator" } },
+    { "id": "voice_type", "label": "Voice Type", "sublabel": "WIN+H", "icon": "mic", "color": "#f43f5e", "type": "hotkey", "payload": ["win", "h"] },
 
-    { "id": "open_github", "label": "GitHub", "sublabel": "REPO", "icon": "github", "color": "#94a3b8", "type": "url", "payload": "https://github.com" },
-    { "id": "clipboard_history", "label": "Clipboard", "sublabel": "WIN + V", "icon": "clipboard-list", "color": "#06b6d4", "type": "hotkey", "payload": ["win", "v"] },
+    { "id": "screenshot", "label": "Screenshot", "sublabel": "SNIP", "icon": "scissors", "color": "#f59e0b", "type": "hotkey", "payload": ["win", "shift", "s"] },
+    { "id": "open_notebooklm", "label": "NotebookLM", "sublabel": "NOTES", "icon": "book-open", "color": "#06b6d4", "type": "url", "payload": "https://notebooklm.google.com" },
+    { "id": "open_github", "label": "GitHub", "sublabel": "REPO", "icon": "github", "color": "#a78bfa", "type": "url", "payload": "https://github.com" },
+    { "id": "work_mode", "label": "Work Mode", "sublabel": "MACRO", "icon": "rocket", "color": "#6366f1", "type": "macro", "payload": ["open_ide", "open_terminal", "open_gemini"] },
+
+    { "id": "snap_left", "label": "Snap Left", "sublabel": "WIN+←", "icon": "panel-left", "color": "#2dd4bf", "type": "hotkey", "payload": ["win", "left"] },
+    { "id": "snap_right", "label": "Snap Right", "sublabel": "WIN+→", "icon": "panel-right", "color": "#2dd4bf", "type": "hotkey", "payload": ["win", "right"] },
+    { "id": "minimize_all", "label": "Desktop", "sublabel": "WIN+D", "icon": "monitor", "color": "#3b82f6", "type": "hotkey", "payload": ["win", "d"] },
+    { "id": "lock_pc", "label": "Lock PC", "sublabel": "LOCK", "icon": "lock", "color": "#ef4444", "type": "lock", "payload": null },
+
     { "id": "media_prev", "label": "Prev Track", "sublabel": "MEDIA", "icon": "skip-back", "color": "#10b981", "type": "hotkey", "payload": ["prevtrack"] },
     { "id": "media_next", "label": "Next Track", "sublabel": "MEDIA", "icon": "skip-forward", "color": "#10b981", "type": "hotkey", "payload": ["nexttrack"] },
+    { "id": "task_view", "label": "Task View", "sublabel": "WIN+TAB", "icon": "layers", "color": "#38bdf8", "type": "hotkey", "payload": ["win", "tab"] },
+    { "id": "new_desktop", "label": "New Space", "sublabel": "DESKTOP", "icon": "plus-square", "color": "#8b5cf6", "type": "hotkey", "payload": ["ctrl", "win", "d"] },
+
     { "id": "task_manager", "label": "Task Mgr", "sublabel": "SYSTEM", "icon": "activity", "color": "#f97316", "type": "hotkey", "payload": ["ctrl", "shift", "esc"] },
-    { "id": "minimize_all", "label": "Desktop", "sublabel": "WIN + D", "icon": "monitor", "color": "#14b8a6", "type": "hotkey", "payload": ["win", "d"] },
-    { "id": "emoji_picker", "label": "Emoji", "sublabel": "WIN + .", "icon": "smile", "color": "#eab308", "type": "hotkey", "payload": ["win", "."] },
-    { "id": "win_settings", "label": "Sound Mixer", "sublabel": "AUDIO", "icon": "sliders", "color": "#6366f1", "type": "url", "payload": "ms-settings:apps-volume" }
+    { "id": "emoji_picker", "label": "Emoji", "sublabel": "WIN+.", "icon": "smile", "color": "#eab308", "type": "hotkey", "payload": ["win", "."] },
+    { "id": "win_settings", "label": "Sound Mixer", "sublabel": "AUDIO", "icon": "sliders", "color": "#06b6d4", "type": "url", "payload": "ms-settings:apps-volume" },
+    { "id": "display_settings", "label": "Displays", "sublabel": "SCREEN", "icon": "monitor-cog", "color": "#64748b", "type": "url", "payload": "ms-settings:display" }
   ]
 }

@@ -4,17 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pocket-deck"
-version = "2.0.0"
-description = "Two-way programmable Stream Deck with Windows Core Audio and AI Clipboard pipeline"
+version = "2.1.0"
+description = "Programmable local-network Stream Deck with Windows Core Audio console"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115.0",
     "uvicorn[standard]>=0.32.0",
     "pyautogui>=0.9.54",
-    "pyperclip>=1.9.0",
-    "google-genai>=1.0.0",
-    "python-dotenv>=1.0.1",
     "pycaw>=20240210; sys_platform == 'win32'",
     "comtypes>=1.4.0; sys_platform == 'win32'",
 ]

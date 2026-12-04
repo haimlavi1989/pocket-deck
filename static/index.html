@@ -5,357 +5,699 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="theme-color" content="#030508" />
+  <meta name="theme-color" content="#04060b" />
   <link rel="manifest" href="/static/manifest.json" />
-  <title>Pocket Deck v2</title>
+  <title>Pocket Deck</title>
   <script src="https://unpkg.com/lucide@latest"></script>
   <style>
     :root {
-      --bg-oled: #030508;
-      --chassis: linear-gradient(165deg, #0e131d 0%, #070a10 100%);
-      --card-surface: linear-gradient(160deg, #151c28 0%, #0c1018 100%);
-      --border-subtle: rgba(255, 255, 255, 0.08);
-      --text-main: #f8fafc;
-      --text-muted: #64748b;
+      --bg-void: #04060b;
+      --surface-panel: rgba(13, 18, 28, 0.78);
+      --key-top: #141b29;
+      --key-bottom: #090d15;
+      --border-hairline: rgba(255, 255, 255, 0.08);
+      --text-primary: #f8fafc;
+      --text-dim: #64748b;
+      --cyan-glow: #38bdf8;
     }
 
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
 
     html, body {
-      margin: 0; padding: 0; width: 100%; height: 100dvh; overflow: hidden;
-      background: var(--bg-oled); color: var(--text-main);
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: var(--bg-void);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", sans-serif;
     }
 
-    body {
+    /* Full-Bleed Edge-to-Edge Studio Shell (Fixes left notch gap) */
+    .studio-shell {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
       display: flex;
-      padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+      flex-direction: column;
+      background:
+        radial-gradient(circle at 18% 12%, rgba(56, 189, 248, 0.14), transparent 42%),
+        radial-gradient(circle at 82% 88%, rgba(99, 102, 241, 0.14), transparent 45%),
+        linear-gradient(160deg, #090d16 0%, #030509 100%);
+      padding-top: max(8px, env(safe-area-inset-top));
+      padding-bottom: max(8px, env(safe-area-inset-bottom));
+      padding-left: max(12px, env(safe-area-inset-left));
+      padding-right: max(12px, env(safe-area-inset-right));
+      gap: 8px;
     }
 
-    .chassis {
-      flex: 1; display: flex; flex-direction: column;
-      background: var(--chassis);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 22px;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 12px 32px rgba(0, 0, 0, 0.85);
-      padding: 8px 12px; gap: 8px; min-height: 0; min-width: 0;
+    /* Subtle Engineering Micro-Grid Overlay */
+    .studio-shell::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+      background-size: 18px 18px;
+      pointer-events: none;
     }
 
-    /* Top Bar */
+    /* Top Telemetry Strip */
     .topbar {
-      height: 22px; display: flex; align-items: center; justify-content: space-between;
-      flex-shrink: 0; padding: 0 2px;
-    }
-    .brand { display: flex; align-items: center; gap: 7px; font-size: 10px; font-weight: 800; letter-spacing: 1.3px; color: #94a3b8; }
-    .ws-dot { width: 7px; height: 7px; border-radius: 50%; background: #10b981; box-shadow: 0 0 8px #10b981; }
-    .ws-dot.offline { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
-
-    .page-switch {
-      display: flex; align-items: center; gap: 4px;
-      background: rgba(5, 8, 13, 0.9); border: 1px solid var(--border-subtle);
-      padding: 2px; border-radius: 999px;
-    }
-    .page-btn {
-      border: none; background: transparent; color: var(--text-muted);
-      font-size: 10px; font-weight: 700; padding: 2px 10px; border-radius: 999px; cursor: pointer;
-    }
-    .page-btn.active { background: rgba(59, 130, 246, 0.22); color: #93c5fd; box-shadow: inset 0 0 0 1px rgba(59, 130, 246, 0.4); }
-
-    .top-right { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 600; color: #94a3b8; font-variant-numeric: tabular-nums; }
-    .mini-btn {
-      background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border-subtle);
-      color: #94a3b8; border-radius: 6px; width: 22px; height: 22px;
-      display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;
+      position: relative;
+      z-index: 2;
+      height: 26px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+      padding: 0 2px;
     }
 
-    /* Hero Bento Row (Clipboard AI + Hardware Audio Controls) */
-    .bento-hero {
+    .brand-cluster {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .live-beacon {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 10px #10b981, 0 0 20px rgba(16, 185, 129, 0.5);
+      transition: background 0.2s, box-shadow 0.2s;
+    }
+
+    .live-beacon.offline {
+      background: #ef4444;
+      box-shadow: 0 0 10px #ef4444;
+    }
+
+    .brand-title {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 1.8px;
+      color: #cbd5e1;
+    }
+
+    .brand-ver {
+      font-family: "JetBrains Mono", Consolas, monospace;
+      font-size: 9px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      color: #7dd3fc;
+    }
+
+    /* Deck Switcher Pills */
+    .deck-tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(6, 9, 16, 0.85);
+      border: 1px solid var(--border-hairline);
+      padding: 2px;
+      border-radius: 999px;
+      backdrop-filter: blur(10px);
+    }
+
+    .deck-tab {
+      border: none;
+      background: transparent;
+      color: var(--text-dim);
+      font-family: "JetBrains Mono", Consolas, monospace;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      padding: 3px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    .deck-tab.active {
+      background: linear-gradient(180deg, rgba(56, 189, 248, 0.24), rgba(59, 130, 246, 0.16));
+      color: #e0f2fe;
+      box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.45), 0 0 12px rgba(56, 189, 248, 0.2);
+    }
+
+    .telemetry-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .clock-readout {
+      font-family: "JetBrains Mono", Consolas, monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: #94a3b8;
+      letter-spacing: 0.5px;
+    }
+
+    .fs-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-hairline);
+      color: #94a3b8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    /* Main Split Console Workspace */
+    .workspace {
+      position: relative;
+      z-index: 2;
+      flex: 1;
       display: grid;
-      grid-template-columns: 2.15fr 1fr;
+      grid-template-columns: 1fr minmax(175px, 25%);
+      gap: 10px;
+      min-height: 0;
+      min-width: 0;
+    }
+
+    @media (orientation: portrait) {
+      .workspace {
+        grid-template-columns: 1fr;
+        grid-template-rows: 1fr 140px;
+      }
+    }
+
+    /* Left: 4x3 Illuminated Keycap Matrix */
+    .matrix-frame {
+      background: var(--surface-panel);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 20px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 10px 28px rgba(0, 0, 0, 0.55);
+      padding: 9px;
+      display: flex;
+      min-height: 0;
+      min-width: 0;
+    }
+
+    #grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-rows: repeat(3, minmax(0, 1fr));
       gap: 9px;
-      height: 36%;
-      min-height: 92px;
+      min-height: 0;
+      min-width: 0;
+    }
+
+    @media (orientation: portrait) {
+      #grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        grid-template-rows: repeat(4, minmax(0, 1fr)) !important;
+      }
+    }
+
+    /* Hardware Tactile Keycap */
+    .keycap {
+      position: relative;
+      background: linear-gradient(165deg, var(--key-top) 0%, var(--key-bottom) 100%);
+      border: 1px solid var(--accent-border, rgba(255, 255, 255, 0.09));
+      border-radius: 15px;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.12),
+        inset 0 -3px 0 rgba(0, 0, 0, 0.65),
+        0 5px 12px rgba(0, 0, 0, 0.5);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(3px, 0.9vh, 6px);
+      padding: 4px;
+      cursor: pointer;
+      overflow: hidden;
+      min-height: 0;
+      min-width: 0;
+      transition: transform 0.07s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    /* Ambient Backlit Core */
+    .keycap::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 50% 28%, var(--accent-glow, rgba(56, 189, 248, 0.22)), transparent 72%);
+      pointer-events: none;
+    }
+
+    /* Finger Spotlight Sheen */
+    .keycap::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(110px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.11), transparent 70%);
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      pointer-events: none;
+    }
+
+    .keycap:hover::after,
+    .keycap.touch-hover::after {
+      opacity: 1;
+    }
+
+    .keycap:active,
+    .keycap.pressed {
+      transform: translateY(2.5px) scale(0.95);
+      border-color: var(--accent, #38bdf8);
+      box-shadow:
+        inset 0 2px 14px var(--accent-glow, rgba(56, 189, 248, 0.35)),
+        0 0 18px var(--accent-glow, rgba(56, 189, 248, 0.4));
+    }
+
+    /* Corner Micro-LED */
+    .key-led {
+      position: absolute;
+      top: 7px;
+      right: 8px;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--accent, #38bdf8);
+      opacity: 0.45;
+      transition: opacity 0.12s, box-shadow 0.12s, transform 0.12s;
+    }
+
+    .keycap.pressed .key-led {
+      opacity: 1;
+      transform: scale(1.4);
+      box-shadow: 0 0 8px var(--accent, #38bdf8);
+    }
+
+    .icon-well {
+      width: clamp(28px, 7.6vh, 42px);
+      height: clamp(28px, 7.6vh, 42px);
+      border-radius: 11px;
+      background: var(--accent-soft, rgba(56, 189, 248, 0.15));
+      border: 1px solid var(--accent-border, rgba(56, 189, 248, 0.35));
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1;
       flex-shrink: 0;
     }
 
-    .bento-card {
-      background: var(--card-surface);
-      border: 1px solid var(--border-subtle);
-      border-radius: 16px;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 6px 16px rgba(0, 0, 0, 0.45);
-      padding: 8px 10px;
+    .icon-well svg {
+      width: clamp(15px, 4vh, 21px);
+      height: clamp(15px, 4vh, 21px);
+      color: var(--accent, #38bdf8);
+      stroke-width: 2.1;
+    }
+
+    .key-label {
+      font-size: clamp(11px, 2.6vh, 13px);
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 92%;
+      line-height: 1.15;
+      z-index: 1;
+    }
+
+    .key-tag {
+      font-family: "JetBrains Mono", Consolas, monospace;
+      font-size: 8.5px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      color: var(--text-dim);
+      line-height: 1;
+      z-index: 1;
+    }
+
+    @media (max-height: 350px) {
+      .key-tag { display: none; }
+    }
+
+    /* Right: Vertical Studio Audio & Hardware Mixer Strip */
+    .mixer-strip {
+      background: var(--surface-panel);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 20px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 10px 28px rgba(0, 0, 0, 0.55);
+      padding: 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      min-height: 0;
+      min-width: 0;
+    }
+
+    /* Hardware Mic & Output Switcher Buttons */
+    .hw-cluster {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .hw-switch {
+      height: 36px;
+      border-radius: 11px;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      background: linear-gradient(180deg, #182030 0%, #0e131e 100%);
+      color: var(--text-primary);
+      padding: 0 9px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .hw-switch:active { transform: scale(0.96); }
+
+    .hw-switch-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .hw-switch-left svg {
+      width: 15px;
+      height: 15px;
+      color: #38bdf8;
+      flex-shrink: 0;
+    }
+
+    .hw-name {
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .hw-badge {
+      font-family: "JetBrains Mono", Consolas, monospace;
+      font-size: 9px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: rgba(16, 185, 129, 0.18);
+      color: #6ee7b7;
+      flex-shrink: 0;
+    }
+
+    .hw-switch.mic-muted {
+      background: linear-gradient(180deg, rgba(239, 68, 68, 0.26) 0%, rgba(127, 29, 29, 0.32) 100%);
+      border-color: rgba(239, 68, 68, 0.65);
+      box-shadow: 0 0 14px rgba(239, 68, 68, 0.22);
+    }
+
+    .hw-switch.mic-muted svg { color: #f87171; }
+    .hw-switch.mic-muted .hw-badge { background: rgba(239, 68, 68, 0.35); color: #fecaca; }
+
+    /* Capacitive Vertical Fader Section */
+    .fader-box {
+      flex: 1;
+      display: flex;
+      gap: 7px;
+      min-height: 0;
+    }
+
+    .fader-track {
+      position: relative;
+      flex: 1;
+      background: #060911;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 13px;
+      box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.85);
+      overflow: hidden;
+      cursor: ns-resize;
+      touch-action: none;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 6px;
-      min-width: 0;
-      min-height: 0;
-      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+      padding: 8px 10px;
     }
 
-    /* Ready-to-paste green glow state */
-    .bento-card.ai-ready {
-      border-color: rgba(16, 185, 129, 0.75);
-      box-shadow: inset 0 0 18px rgba(16, 185, 129, 0.16), 0 0 18px rgba(16, 185, 129, 0.28);
-    }
-    .bento-card.ai-processing {
-      border-color: rgba(59, 130, 246, 0.65);
-      box-shadow: inset 0 0 16px rgba(59, 130, 246, 0.15);
-    }
-    .bento-card.ai-error {
-      border-color: rgba(239, 68, 68, 0.65);
-    }
-
-    .bento-head {
-      display: flex; align-items: center; justify-content: space-between; gap: 6px;
-      font-size: 9.5px; font-weight: 800; letter-spacing: 0.9px; color: #94a3b8;
-    }
-    .clip-badge {
-      padding: 2px 7px; border-radius: 999px; font-size: 9px; font-weight: 700;
-      background: rgba(255, 255, 255, 0.06); color: #94a3b8; white-space: nowrap;
-    }
-    .ai-ready .clip-badge { background: rgba(16, 185, 129, 0.22); color: #6ee7b7; }
-    .ai-processing .clip-badge { background: rgba(59, 130, 246, 0.22); color: #93c5fd; }
-    .ai-error .clip-badge { background: rgba(239, 68, 68, 0.22); color: #fca5a5; }
-
-    .clip-preview {
-      flex: 1;
-      background: rgba(4, 6, 11, 0.75);
-      border: 1px solid rgba(255, 255, 255, 0.05);
-      border-radius: 9px;
-      padding: 5px 8px;
-      font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
-      font-size: 11px;
-      line-height: 1.3;
-      color: #cbd5e1;
-      overflow: hidden;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      word-break: break-word;
+    /* Segmented Scale Ticks */
+    .fader-ticks {
+      position: absolute;
+      inset: 8px 10px;
+      background-image: repeating-linear-gradient(
+        to top,
+        rgba(255, 255, 255, 0.12) 0px,
+        rgba(255, 255, 255, 0.12) 1px,
+        transparent 1px,
+        transparent 8px
+      );
+      pointer-events: none;
+      z-index: 1;
     }
 
-    .ai-actions {
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; flex-shrink: 0;
-    }
-    .ai-btn {
-      height: 28px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.09);
-      background: rgba(30, 41, 59, 0.65); color: #f1f5f9;
-      display: flex; align-items: center; justify-content: center; gap: 5px;
-      font-size: 11px; font-weight: 600; cursor: pointer;
-      transition: transform 0.07s ease, border-color 0.15s ease;
-    }
-    .ai-btn:active { transform: scale(0.95); }
-    .ai-btn.polish { border-color: rgba(59, 130, 246, 0.35); color: #93c5fd; }
-    .ai-btn.translate { border-color: rgba(6, 182, 212, 0.35); color: #67e8f9; }
-    .ai-btn.explain { border-color: rgba(168, 85, 247, 0.35); color: #d8b4fe; }
-    .ai-btn svg { width: 13px; height: 13px; flex-shrink: 0; }
-
-    /* Hardware Core Audio Bento (Mic + Output Switcher) */
-    .hw-stack { display: flex; flex-direction: column; gap: 6px; flex: 1; min-height: 0; }
-    .hw-btn {
-      flex: 1; border-radius: 11px; border: 1px solid rgba(255, 255, 255, 0.09);
-      background: linear-gradient(180deg, #1b2332 0%, #111621 100%);
-      color: var(--text-main); padding: 0 10px;
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      cursor: pointer; min-height: 0; transition: all 0.12s ease;
-    }
-    .hw-btn:active { transform: scale(0.96); }
-    .hw-left { display: flex; align-items: center; gap: 7px; min-width: 0; }
-    .hw-label { font-size: 11px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .hw-pill { font-size: 9px; font-weight: 800; padding: 2px 6px; border-radius: 6px; background: rgba(16, 185, 129, 0.18); color: #6ee7b7; flex-shrink: 0; }
-
-    .hw-btn.mic-muted {
-      background: linear-gradient(180deg, rgba(239, 68, 68, 0.25) 0%, rgba(127, 29, 29, 0.3) 100%);
-      border-color: rgba(239, 68, 68, 0.65);
-    }
-    .hw-btn.mic-muted .hw-pill { background: rgba(239, 68, 68, 0.3); color: #fecaca; }
-    .hw-btn.mic-muted svg { color: #f87171; }
-    .hw-btn svg { width: 16px; height: 16px; color: #38bdf8; flex-shrink: 0; }
-
-    /* Keycaps Grid */
-    #grid {
-      flex: 1; display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      grid-template-rows: repeat(2, minmax(0, 1fr));
-      gap: 8px; min-height: 0;
+    .fader-fill {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 65%;
+      background: linear-gradient(to top, rgba(59, 130, 246, 0.35) 0%, rgba(56, 189, 248, 0.62) 100%);
+      border-top: 2px solid #7dd3fc;
+      box-shadow: 0 -4px 16px rgba(56, 189, 248, 0.45);
+      pointer-events: none;
+      transition: height 0.06s linear;
     }
 
-    .keycap {
+    .fader-track.muted-state .fader-fill {
+      background: linear-gradient(to top, rgba(239, 68, 68, 0.25), rgba(239, 68, 68, 0.45));
+      border-top-color: #f87171;
+      box-shadow: none;
+    }
+
+    .fader-meta {
       position: relative;
-      background: var(--card-surface);
-      border: 1px solid var(--accent-border, rgba(255, 255, 255, 0.09));
-      border-radius: 14px;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 -2px 0 rgba(0, 0, 0, 0.55), 0 4px 10px rgba(0, 0, 0, 0.45);
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: 4px; padding: 4px 6px; cursor: pointer; overflow: hidden; min-height: 0; min-width: 0;
-      transition: transform 0.07s ease, border-color 0.12s ease;
-    }
-    .keycap::before {
-      content: ""; position: absolute; inset: 0;
-      background: radial-gradient(circle at 50% 22%, var(--accent-glow, rgba(59, 130, 246, 0.2)), transparent 72%);
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
       pointer-events: none;
     }
-    .keycap:active, .keycap.pressed {
-      transform: translateY(2px) scale(0.95);
-      border-color: var(--accent, #3b82f6);
+
+    .fader-label {
+      font-family: "JetBrains Mono", Consolas, monospace;
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      color: #94a3b8;
     }
-    .icon-box {
-      width: clamp(26px, 6.8vh, 36px); height: clamp(26px, 6.8vh, 36px);
+
+    .fader-val {
+      position: relative;
+      z-index: 2;
+      font-family: "JetBrains Mono", Consolas, monospace;
+      font-size: 18px;
+      font-weight: 800;
+      color: #f8fafc;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+      pointer-events: none;
+    }
+
+    /* Fine Step Buttons beside Fader */
+    .fader-steps {
+      width: 36px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .step-btn {
+      flex: 1;
       border-radius: 10px;
-      background: var(--accent-soft, rgba(59, 130, 246, 0.15));
-      border: 1px solid var(--accent-border, rgba(59, 130, 246, 0.35));
-      display: flex; align-items: center; justify-content: center; z-index: 1;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: linear-gradient(180deg, #182030 0%, #0e131e 100%);
+      color: #93c5fd;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
     }
-    .icon-box svg { width: clamp(14px, 3.6vh, 19px); height: clamp(14px, 3.6vh, 19px); color: var(--accent, #60a5fa); }
-    .key-title { font-size: clamp(11px, 2.5vh, 12.5px); font-weight: 600; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; z-index: 1; }
 
-    /* Bottom Two-Way Audio Dock */
-    .audio-dock {
-      height: 40px; background: rgba(11, 15, 23, 0.94); border: 1px solid var(--border-subtle);
-      border-radius: 12px; display: flex; align-items: center; padding: 4px 8px; gap: 7px; flex-shrink: 0;
-    }
-    .dock-btn {
-      height: 100%; padding: 0 10px;
-      background: linear-gradient(180deg, #1e2636 0%, #131823 100%);
-      border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px;
-      color: var(--text-main); display: flex; align-items: center; justify-content: center;
-      gap: 5px; font-size: 11px; font-weight: 600; white-space: nowrap; cursor: pointer;
-    }
-    .dock-btn:active { transform: scale(0.95); }
-    .dock-btn svg { width: 15px; height: 15px; }
-    .dock-btn.mute-btn svg { color: #f87171; }
-    .dock-btn.mute-btn.active-mute { background: rgba(239, 68, 68, 0.24); border-color: rgba(239, 68, 68, 0.65); color: #fca5a5; }
-    .dock-btn.vol-step svg { color: #60a5fa; }
-    .dock-btn.play-btn { background: rgba(16, 185, 129, 0.16); border-color: rgba(16, 185, 129, 0.35); color: #a7f3d0; }
-    .dock-btn.play-btn svg { color: #34d399; }
+    .step-btn:active { transform: scale(0.93); border-color: #38bdf8; }
+    .step-btn svg { width: 16px; height: 16px; }
 
-    .vol-slider-wrap {
-      flex: 1; height: 100%; background: rgba(6, 9, 15, 0.8);
-      border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 8px;
-      display: flex; align-items: center; padding: 0 10px; gap: 8px; min-width: 70px;
+    /* Bottom Transport Row (Mute + Play/Pause) */
+    .transport-row {
+      height: 38px;
+      display: grid;
+      grid-template-columns: 1fr 1.35fr;
+      gap: 6px;
+      flex-shrink: 0;
     }
-    input[type="range"]#vol-slider {
-      -webkit-appearance: none; appearance: none; flex: 1; height: 4px;
-      border-radius: 999px; background: #1e293b; outline: none; cursor: pointer;
-    }
-    input[type="range"]#vol-slider::-webkit-slider-thumb {
-      -webkit-appearance: none; appearance: none; width: 15px; height: 15px;
-      border-radius: 50%; background: #3b82f6; border: 2px solid #e2e8f0;
-      box-shadow: 0 0 8px rgba(59, 130, 246, 0.7);
-    }
-    .vol-pct { font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; color: #93c5fd; min-width: 32px; text-align: right; }
 
+    .trans-btn {
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: linear-gradient(180deg, #182030 0%, #0e131e 100%);
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 0 6px;
+    }
+
+    .trans-btn:active { transform: scale(0.95); }
+    .trans-btn svg { width: 15px; height: 15px; flex-shrink: 0; }
+
+    .trans-btn.mute-key svg { color: #f87171; }
+    .trans-btn.mute-key.active-mute {
+      background: rgba(239, 68, 68, 0.25);
+      border-color: rgba(239, 68, 68, 0.65);
+      color: #fecaca;
+    }
+
+    .trans-btn.play-key {
+      background: linear-gradient(180deg, rgba(16, 185, 129, 0.22) 0%, rgba(16, 185, 129, 0.1) 100%);
+      border-color: rgba(16, 185, 129, 0.38);
+      color: #a7f3d0;
+    }
+    .trans-btn.play-key svg { color: #34d399; }
+
+    /* Floating Feedback Pill */
     #toast {
-      position: fixed; top: 34px; left: 50%; transform: translateX(-50%) translateY(-8px);
-      background: rgba(15, 23, 42, 0.96); border: 1px solid rgba(59, 130, 246, 0.5);
-      color: #f1f5f9; padding: 4px 12px; border-radius: 999px; font-size: 11px; font-weight: 600;
-      opacity: 0; pointer-events: none; transition: opacity 0.15s ease, transform 0.15s ease; z-index: 99;
+      position: fixed;
+      top: 34px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      background: rgba(10, 15, 26, 0.96);
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      color: #f1f5f9;
+      padding: 4px 14px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.14s ease, transform 0.14s ease;
+      z-index: 99;
     }
-    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
   </style>
 </head>
 <body>
-  <div class="chassis">
+  <div class="studio-shell">
     <header class="topbar">
-      <div class="brand">
-        <span id="ws-dot" class="ws-dot"></span>
-        <span>POCKET DECK</span>
+      <div class="brand-cluster">
+        <span id="live-beacon" class="live-beacon"></span>
+        <span class="brand-title">POCKET DECK</span>
+        <span class="brand-ver">STUDIO</span>
       </div>
-      <div id="page-switch" class="page-switch"></div>
-      <div class="top-right">
-        <span id="clock">--:--</span>
-        <button class="mini-btn" onclick="toggleFullscreen()" title="Fullscreen">
+
+      <div id="deck-tabs" class="deck-tabs"></div>
+
+      <div class="telemetry-right">
+        <span id="clock" class="clock-readout">--:--</span>
+        <button class="fs-btn" onclick="toggleFullscreen()" title="Fullscreen">
           <i data-lucide="maximize-2" style="width:12px;height:12px"></i>
         </button>
       </div>
     </header>
 
-    <!-- Top Bento Row -->
-    <section class="bento-hero">
-      <!-- 2x1 AI Clipboard Pipeline Widget -->
-      <div id="clip-card" class="bento-card">
-        <div class="bento-head">
-          <span>LIVE CLIPBOARD · AI</span>
-          <span id="clip-badge" class="clip-badge">EMPTY</span>
-        </div>
-        <div id="clip-preview" class="clip-preview">Copy text on PC (Ctrl+C) to process with AI...</div>
-        <div class="ai-actions">
-          <button class="ai-btn polish" onclick="runAI('polish')">
-            <i data-lucide="sparkles"></i><span>Polish EN</span>
-          </button>
-          <button class="ai-btn translate" onclick="runAI('translate')">
-            <i data-lucide="languages"></i><span>Translate</span>
-          </button>
-          <button class="ai-btn explain" onclick="runAI('explain')">
-            <i data-lucide="terminal"></i><span>Explain</span>
-          </button>
-        </div>
-      </div>
+    <div class="workspace">
+      <!-- Left: 4x3 Tactical Keycap Grid -->
+      <section class="matrix-frame" id="matrix-frame">
+        <main id="grid"></main>
+      </section>
 
-      <!-- 1x1 Core Audio & Mic Control Widget -->
-      <div class="bento-card">
-        <div class="bento-head">
-          <span>CORE AUDIO</span>
-          <span id="dev-count" class="clip-badge">WIN</span>
-        </div>
-        <div class="hw-stack">
-          <button id="btn-mic" class="hw-btn" onclick="toggleMic()">
-            <div class="hw-left">
-              <i id="mic-icon" data-lucide="mic"></i>
-              <span class="hw-label">Microphone</span>
+      <!-- Right: Dedicated Studio Audio Mixer Strip -->
+      <aside class="mixer-strip">
+        <div class="hw-cluster">
+          <button id="btn-mic" class="hw-switch" onclick="toggleMic()">
+            <div class="hw-switch-left">
+              <i data-lucide="mic"></i>
+              <span class="hw-name">Mic</span>
             </div>
-            <span id="mic-pill" class="hw-pill">LIVE</span>
+            <span id="mic-badge" class="hw-badge">LIVE</span>
           </button>
 
-          <button id="btn-output" class="hw-btn" onclick="switchOutput()">
-            <div class="hw-left">
+          <button id="btn-output" class="hw-switch" onclick="switchOutput()">
+            <div class="hw-switch-left">
               <i data-lucide="headphones"></i>
-              <span id="output-name" class="hw-label">Speakers</span>
+              <span id="output-name" class="hw-name">Speakers</span>
             </div>
-            <span class="hw-pill" style="background:rgba(56,189,248,0.16);color:#7dd3fc;">SWAP</span>
+            <span class="hw-badge" style="background:rgba(56,189,248,0.16);color:#7dd3fc;">OUT</span>
           </button>
         </div>
-      </div>
-    </section>
 
-    <!-- Main Keycap Grid -->
-    <main id="grid"></main>
+        <div class="fader-box">
+          <div id="fader-track" class="fader-track">
+            <div class="fader-ticks"></div>
+            <div id="fader-fill" class="fader-fill"></div>
+            <div class="fader-meta">
+              <span class="fader-label">VOL</span>
+              <i data-lucide="volume-2" style="width:13px;height:13px;color:#7dd3fc"></i>
+            </div>
+            <div id="fader-val" class="fader-val">65%</div>
+          </div>
 
-    <!-- Two-Way Audio Dock -->
-    <footer class="audio-dock">
-      <button id="btn-mute" class="dock-btn mute-btn" onclick="trigger('vol_mute', 'Mute', this)">
-        <i data-lucide="volume-x"></i><span>Mute</span>
-      </button>
-      <button class="dock-btn vol-step" onclick="trigger('vol_down', 'Vol -', this)">
-        <i data-lucide="volume-1"></i>
-      </button>
-      <div class="vol-slider-wrap">
-        <input id="vol-slider" type="range" min="0" max="100" value="65" />
-        <span id="vol-pct" class="vol-pct">65%</span>
-      </div>
-      <button class="dock-btn vol-step" onclick="trigger('vol_up', 'Vol +', this)">
-        <i data-lucide="volume-2"></i>
-      </button>
-      <button class="dock-btn play-btn" onclick="trigger('media_play', 'Play / Pause', this)">
-        <i data-lucide="play"></i><span>Play / Pause</span>
-      </button>
-    </footer>
+          <div class="fader-steps">
+            <button class="step-btn" onclick="trigger('vol_up', 'Vol +', this)" title="Volume Up">
+              <i data-lucide="plus"></i>
+            </button>
+            <button class="step-btn" onclick="trigger('vol_down', 'Vol -', this)" title="Volume Down">
+              <i data-lucide="minus"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="transport-row">
+          <button id="btn-mute" class="trans-btn mute-key" onclick="trigger('vol_mute', 'Mute', this)">
+            <i data-lucide="volume-x"></i>
+            <span>Mute</span>
+          </button>
+          <button class="trans-btn play-key" onclick="trigger('media_play', 'Play / Pause', this)">
+            <i data-lucide="play"></i>
+            <span>Play</span>
+          </button>
+        </div>
+      </aside>
+    </div>
   </div>
 
   <div id="toast"></div>
 
   <script>
     let allButtons = [];
-    let gridCfg = { cols: 4, rows: 2 };
+    let gridCfg = { cols: 4, rows: 3 };
     let currentPage = 0;
     let totalPages = 1;
-    let isDraggingSlider = false;
+    let isDraggingFader = false;
     let toastTimer = null;
-    let volDebounce = null;
+    let volThrottle = null;
 
     function hexToRgba(hex, alpha) {
-      const clean = (hex || "#3b82f6").replace("#", "");
+      const clean = (hex || "#38bdf8").replace("#", "");
       const full = clean.length === 3 ? clean.split("").map(c => c + c).join("") : clean;
       const num = parseInt(full, 16);
       return `rgba(${(num >> 16) & 255}, ${(num >> 8) & 255}, ${num & 255}, ${alpha})`;
@@ -364,10 +706,10 @@
     function showToast(msg, isErr = false) {
       const el = document.getElementById("toast");
       el.textContent = msg;
-      el.style.borderColor = isErr ? "rgba(239, 68, 68, 0.7)" : "rgba(59, 130, 246, 0.5)";
+      el.style.borderColor = isErr ? "rgba(239, 68, 68, 0.7)" : "rgba(56, 189, 248, 0.55)";
       el.classList.add("show");
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => el.classList.remove("show"), 1200);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 1000);
     }
 
     function toggleFullscreen() {
@@ -380,74 +722,52 @@
 
     function updateClock() {
       document.getElementById("clock").textContent = new Date().toLocaleTimeString([], {
-        hour: "2-digit", minute: "2-digit", hour12: false
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false
       });
     }
 
-    function applyServerState(st) {
-      if (!st) return;
+    function setFaderUI(pct) {
+      const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+      document.getElementById("fader-fill").style.height = `${clamped}%`;
+      document.getElementById("fader-val").textContent = `${clamped}%`;
+      return clamped;
+    }
 
-      // 1. Update Clipboard & AI Bento Card
-      const card = document.getElementById("clip-card");
-      const preview = document.getElementById("clip-preview");
-      const badge = document.getElementById("clip-badge");
-      const clipText = (st.clipboard || "").trim();
-
-      card.classList.remove("ai-ready", "ai-processing", "ai-error");
-      if (st.ai_status === "processing") {
-        card.classList.add("ai-processing");
-        badge.textContent = "AI WORKING...";
-      } else if (st.ai_status === "ready") {
-        card.classList.add("ai-ready");
-        badge.textContent = "✓ READY (CTRL+V)";
-      } else if (st.ai_status === "error") {
-        card.classList.add("ai-error");
-        badge.textContent = "AI ERROR";
-      } else {
-        badge.textContent = clipText ? `${clipText.length} CHARS` : "EMPTY";
+    function applyAudioState(aud) {
+      if (!aud) return;
+      if (typeof aud.volume === "number" && !isDraggingFader) {
+        setFaderUI(aud.volume);
       }
+      const muted = Boolean(aud.muted);
+      document.getElementById("btn-mute").classList.toggle("active-mute", muted);
+      document.getElementById("fader-track").classList.toggle("muted-state", muted);
 
-      if (st.ai_status === "error" && st.ai_message) {
-        preview.textContent = st.ai_message;
-      } else {
-        preview.textContent = clipText || "Copy text on PC (Ctrl+C) to process with AI...";
-      }
-
-      // 2. Update Windows Core Audio State
-      const aud = st.audio || {};
-      if (typeof aud.volume === "number" && !isDraggingSlider) {
-        document.getElementById("vol-slider").value = aud.volume;
-        document.getElementById("vol-pct").textContent = `${aud.volume}%`;
-      }
-      document.getElementById("btn-mute").classList.toggle("active-mute", Boolean(aud.muted));
-
-      const micBtn = document.getElementById("btn-mic");
-      const micPill = document.getElementById("mic-pill");
       const micMuted = Boolean(aud.mic_muted);
-      micBtn.classList.toggle("mic-muted", micMuted);
-      micPill.textContent = micMuted ? "MUTED" : "LIVE";
+      document.getElementById("btn-mic").classList.toggle("mic-muted", micMuted);
+      document.getElementById("mic-badge").textContent = micMuted ? "MUTED" : "LIVE";
 
       if (aud.output_device) {
         const shortName = aud.output_device.split("(")[0].trim();
         document.getElementById("output-name").textContent = shortName || aud.output_device;
-      }
-      if (Array.isArray(aud.output_devices)) {
-        document.getElementById("dev-count").textContent = `${aud.output_devices.length} OUT`;
       }
     }
 
     function connectWebSocket() {
       const proto = location.protocol === "https:" ? "wss" : "ws";
       const ws = new WebSocket(`${proto}://${location.host}/ws`);
-      const dot = document.getElementById("ws-dot");
+      const beacon = document.getElementById("live-beacon");
 
-      ws.onopen = () => dot.classList.remove("offline");
+      ws.onopen = () => beacon.classList.remove("offline");
       ws.onmessage = (ev) => {
         const msg = JSON.parse(ev.data);
-        if (msg.type === "state") applyServerState(msg.data);
+        if (msg.type === "state" && msg.data?.audio) {
+          applyAudioState(msg.data.audio);
+        }
       };
       ws.onclose = () => {
-        dot.classList.add("offline");
+        beacon.classList.add("offline");
         setTimeout(connectWebSocket, 1500);
       };
     }
@@ -461,6 +781,8 @@
       try {
         const res = await fetch(`/api/trigger/${id}`, { method: "POST" });
         if (!res.ok) throw new Error();
+        const data = await res.json();
+        if (data.audio) applyAudioState(data.audio);
         showToast(`✓ ${label}`);
       } catch {
         showToast(`✕ ${label}`, true);
@@ -472,6 +794,7 @@
       const res = await fetch("/api/audio/mic-mute", { method: "POST" });
       if (res.ok) {
         const data = await res.json();
+        applyAudioState(data.audio);
         showToast(data.audio.mic_muted ? "Mic Muted" : "Mic Live");
       }
     }
@@ -481,21 +804,43 @@
       const res = await fetch("/api/audio/switch-output", { method: "POST" });
       if (res.ok) {
         const data = await res.json();
+        applyAudioState(data.audio);
         const shortName = (data.audio.output_device || "").split("(")[0].trim();
         showToast(`Output: ${shortName}`);
       }
     }
 
-    async function runAI(mode) {
-      if (navigator.vibrate) navigator.vibrate(30);
-      try {
-        const res = await fetch(`/api/ai/${mode}`, { method: "POST" });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "AI failed");
-        showToast("✓ Ready to Paste (Ctrl+V)");
-      } catch (err) {
-        showToast(`✕ ${err.message}`, true);
-      }
+    function setupVerticalFader() {
+      const track = document.getElementById("fader-track");
+
+      const updateFromPointer = (clientY) => {
+        const rect = track.getBoundingClientRect();
+        const ratio = (rect.bottom - clientY) / rect.height;
+        const pct = setFaderUI(ratio * 100);
+
+        clearTimeout(volThrottle);
+        volThrottle = setTimeout(async () => {
+          await fetch(`/api/volume/${pct}`, { method: "POST" }).catch(() => {});
+        }, 55);
+      };
+
+      track.addEventListener("pointerdown", (e) => {
+        isDraggingFader = true;
+        track.setPointerCapture(e.pointerId);
+        if (navigator.vibrate) navigator.vibrate(15);
+        updateFromPointer(e.clientY);
+      });
+
+      track.addEventListener("pointermove", (e) => {
+        if (!isDraggingFader) return;
+        updateFromPointer(e.clientY);
+      });
+
+      const endDrag = () => {
+        isDraggingFader = false;
+      };
+      track.addEventListener("pointerup", endDrag);
+      track.addEventListener("pointercancel", endDrag);
     }
 
     function renderPage(pageIdx) {
@@ -509,48 +854,51 @@
       grid.style.gridTemplateRows = `repeat(${gridCfg.rows}, minmax(0, 1fr))`;
 
       slice.forEach((b) => {
-        const accent = b.color || "#3b82f6";
+        const accent = b.color || "#38bdf8";
         const el = document.createElement("button");
         el.className = "keycap";
         el.style.setProperty("--accent", accent);
         el.style.setProperty("--accent-soft", hexToRgba(accent, 0.16));
         el.style.setProperty("--accent-border", hexToRgba(accent, 0.34));
-        el.style.setProperty("--accent-glow", hexToRgba(accent, 0.24));
+        el.style.setProperty("--accent-glow", hexToRgba(accent, 0.25));
+
         el.innerHTML = `
-          <div class="icon-box"><i data-lucide="${b.icon || "zap"}"></i></div>
-          <span class="key-title">${b.label}</span>
+          <span class="key-led"></span>
+          <div class="icon-well"><i data-lucide="${b.icon || "zap"}"></i></div>
+          <span class="key-label">${b.label}</span>
+          <span class="key-tag">${b.sublabel || b.type || ""}</span>
         `;
+
+        el.addEventListener("pointermove", (e) => {
+          const r = el.getBoundingClientRect();
+          el.style.setProperty("--mx", `${e.clientX - r.left}px`);
+          el.style.setProperty("--my", `${e.clientY - r.top}px`);
+          el.classList.add("touch-hover");
+        });
+        el.addEventListener("pointerleave", () => el.classList.remove("touch-hover"));
         el.onclick = () => trigger(b.id, b.label, el);
         grid.appendChild(el);
       });
 
-      document.querySelectorAll(".page-btn").forEach((btn, idx) => {
-        btn.classList.toggle("active", idx === currentPage);
+      document.querySelectorAll(".deck-tab").forEach((tab, idx) => {
+        tab.classList.toggle("active", idx === currentPage);
       });
+
       if (window.lucide) lucide.createIcons();
     }
 
     async function init() {
       updateClock();
       setInterval(updateClock, 10000);
+      setupVerticalFader();
 
-      const slider = document.getElementById("vol-slider");
-      slider.addEventListener("pointerdown", () => { isDraggingSlider = true; });
-      slider.addEventListener("pointerup", () => { isDraggingSlider = false; });
-      slider.addEventListener("input", (e) => {
-        const val = Number(e.target.value);
-        document.getElementById("vol-pct").textContent = `${val}%`;
-        clearTimeout(volDebounce);
-        volDebounce = setTimeout(async () => {
-          if (navigator.vibrate) navigator.vibrate(15);
-          await fetch(`/api/volume/${val}`, { method: "POST" }).catch(() => {});
-        }, 70);
-      });
-
+      // Horizontal swipe on the keycap matrix to switch decks
       let touchStartX = 0;
-      const grid = document.getElementById("grid");
-      grid.addEventListener("touchstart", (e) => { touchStartX = e.changedTouches[0].screenX; }, { passive: true });
-      grid.addEventListener("touchend", (e) => {
+      const frame = document.getElementById("matrix-frame");
+      frame.addEventListener("touchstart", (e) => {
+        touchStartX = e.changedTouches[0].screenX;
+      }, { passive: true });
+      frame.addEventListener("touchend", (e) => {
         const diff = e.changedTouches[0].screenX - touchStartX;
         if (Math.abs(diff) > 55 && totalPages > 1) {
           renderPage(diff < 0 ? currentPage + 1 : currentPage - 1);
@@ -559,20 +907,21 @@
 
       const [cfgRes, stateRes] = await Promise.all([fetch("/api/config"), fetch("/api/state")]);
       const cfg = await cfgRes.json();
-      applyServerState(await stateRes.json());
+      const st = await stateRes.json();
+      if (st.audio) applyAudioState(st.audio);
 
-      gridCfg = cfg.grid || { cols: 4, rows: 2 };
+      gridCfg = cfg.grid || { cols: 4, rows: 3 };
       allButtons = cfg.buttons || [];
       totalPages = Math.max(1, Math.ceil(allButtons.length / (gridCfg.cols * gridCfg.rows)));
 
-      const switcher = document.getElementById("page-switch");
-      switcher.innerHTML = "";
+      const tabs = document.getElementById("deck-tabs");
+      tabs.innerHTML = "";
       for (let i = 0; i < totalPages; i++) {
-        const btn = document.createElement("button");
-        btn.className = "page-btn";
-        btn.textContent = `Deck ${i + 1}`;
-        btn.onclick = () => renderPage(i);
-        switcher.appendChild(btn);
+        const tab = document.createElement("button");
+        tab.className = "deck-tab";
+        tab.textContent = `DECK 0${i + 1}`;
+        tab.onclick = () => renderPage(i);
+        tabs.appendChild(tab);
       }
 
       renderPage(0);

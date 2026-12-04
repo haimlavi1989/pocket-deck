@@ -38,15 +38,6 @@ def _open_app(payload: dict[str, str] | str) -> None:
         subprocess.Popen([cmd])
 
 
-def _paste_snippet(text: str) -> None:
-    import pyperclip
-
-    pyautogui = _get_pyautogui()
-    pyperclip.copy(text)
-    time.sleep(0.05)
-    pyautogui.hotkey("command" if OS_NAME == "darwin" else "ctrl", "v")
-
-
 def _lock_screen(_: Any) -> None:
     if OS_NAME == "windows":
         ctypes.windll.user32.LockWorkStation()
@@ -54,19 +45,6 @@ def _lock_screen(_: Any) -> None:
         subprocess.Popen(["pmset", "displaysleepnow"])
     else:
         subprocess.Popen(["loginctl", "lock-session"])
-
-
-def set_volume(level: int) -> None:
-    clamped = max(0, min(100, int(level)))
-    if OS_NAME == "darwin":
-        subprocess.Popen(["osascript", "-e", f"set volume output volume {clamped}"])
-        return
-
-    pyautogui = _get_pyautogui()
-    pyautogui.press("volumedown", presses=50)
-    steps = round(clamped / 2)
-    if steps > 0:
-        pyautogui.press("volumeup", presses=steps)
 
 
 def execute_action(action_type: str, payload: Any, registry: dict[str, dict]) -> None:
@@ -82,7 +60,6 @@ def execute_action(action_type: str, payload: Any, registry: dict[str, dict]) ->
         "hotkey": _run_hotkey,
         "url": _open_url,
         "app": _open_app,
-        "snippet": _paste_snippet,
         "lock": _lock_screen,
     }
     handler = handlers.get(action_type)
