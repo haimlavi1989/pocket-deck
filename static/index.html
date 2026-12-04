@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="/static/manifest.json" />
+  <title>Pocket Deck</title>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    body { margin: 0; height: 100dvh; background: #0d1117; color: #e6edf3; font-family: system-ui, sans-serif; display: flex; flex-direction: column; padding: 12px; gap: 12px; overflow: hidden; }
+    #grid { flex: 1; display: grid; gap: 10px; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(3, 1fr); }
+    .btn { background: #161b22; border: 1px solid #30363d; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; cursor: pointer; transition: transform 0.08s ease; }
+    .btn:active, .btn.pressed { transform: scale(0.94); border-color: var(--accent, #58a6ff); }
+    .btn i { width: 28px; height: 28px; color: var(--accent, #58a6ff); }
+    .btn span { font-size: 13px; font-weight: 600; }
+    #audio-bar { height: 54px; background: #161b22; border: 1px solid #30363d; border-radius: 14px; display: flex; align-items: center; padding: 0 8px; gap: 8px; }
+    .audio-btn { flex: 1; height: 38px; background: #21262d; border: 1px solid #30363d; border-radius: 10px; color: #e6edf3; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <main id="grid"></main>
+  <footer id="audio-bar"></footer>
+  <script>
+    async function trigger(id, el) {
+      if (navigator.vibrate) navigator.vibrate(25);
+      el.classList.add("pressed");
+      setTimeout(() => el.classList.remove("pressed"), 140);
+      await fetch(`/api/trigger/${id}`, { method: "POST" }).catch(console.error);
+    }
+    async function init() {
+      const cfg = await (await fetch("/api/config")).json();
+      const grid = document.getElementById("grid");
+      grid.style.gridTemplateColumns = `repeat(${cfg.grid.cols}, 1fr)`;
+      grid.style.gridTemplateRows = `repeat(${cfg.grid.rows}, 1fr)`;
+      cfg.buttons.forEach((b) => {
+        const el = document.createElement("button");
+        el.className = "btn";
+        el.style.setProperty("--accent", b.color || "#58a6ff");
+        el.innerHTML = `<i data-lucide="${b.icon}"></i><span>${b.label}</span>`;
+        el.onclick = () => trigger(b.id, el);
+        grid.appendChild(el);
+      });
+      const bar = document.getElementById("audio-bar");
+      cfg.audio_bar.forEach((a) => {
+        const el = document.createElement("button");
+        el.className = "audio-btn";
+        el.innerHTML = `<i data-lucide="${a.icon}" style="width:18px;height:18px"></i><span>${a.label}</span>`;
+        el.onclick = () => trigger(a.id, el);
+        bar.appendChild(el);
+      });
+      lucide.createIcons();
+      if ("wakeLock" in navigator) navigator.wakeLock.request("screen").catch(() => {});
+    }
+    init();
+  </script>
+</body>
+</html>

@@ -1,0 +1,164 @@
+{
+  "grid": {
+    "cols": 4,
+    "rows": 3
+  },
+  "audio_bar": [
+    {
+      "id": "vol_down",
+      "label": "Vol -",
+      "icon": "volume-1",
+      "type": "hotkey",
+      "payload": [
+        "volumedown"
+      ]
+    },
+    {
+      "id": "vol_up",
+      "label": "Vol +",
+      "icon": "volume-2",
+      "type": "hotkey",
+      "payload": [
+        "volumeup"
+      ]
+    },
+    {
+      "id": "vol_mute",
+      "label": "Mute",
+      "icon": "volume-x",
+      "type": "hotkey",
+      "payload": [
+        "volumemute"
+      ]
+    },
+    {
+      "id": "media_play",
+      "label": "Play",
+      "icon": "play",
+      "type": "hotkey",
+      "payload": [
+        "playpause"
+      ]
+    }
+  ],
+  "buttons": [
+    {
+      "id": "open_gemini",
+      "label": "Gemini",
+      "icon": "sparkles",
+      "color": "#3b82f6",
+      "type": "url",
+      "payload": "https://gemini.google.com"
+    },
+    {
+      "id": "voice_type",
+      "label": "Voice Type",
+      "icon": "mic",
+      "color": "#ef4444",
+      "type": "hotkey",
+      "payload": [
+        "win",
+        "h"
+      ]
+    },
+    {
+      "id": "screenshot",
+      "label": "Screenshot",
+      "icon": "scissors",
+      "color": "#f59e0b",
+      "type": "hotkey",
+      "payload": [
+        "win",
+        "shift",
+        "s"
+      ]
+    },
+    {
+      "id": "prompt_review",
+      "label": "Code Review",
+      "icon": "file-code",
+      "color": "#8b5cf6",
+      "type": "snippet",
+      "payload": "Review the following code for bugs, edge cases, and performance bottlenecks. Be concise:\n\n"
+    },
+    {
+      "id": "open_ide",
+      "label": "IDE",
+      "icon": "code-2",
+      "color": "#10b981",
+      "type": "app",
+      "payload": {
+        "windows": "cursor",
+        "darwin": "Cursor",
+        "linux": "cursor"
+      }
+    },
+    {
+      "id": "open_terminal",
+      "label": "Terminal",
+      "icon": "terminal",
+      "color": "#64748b",
+      "type": "app",
+      "payload": {
+        "windows": "wt",
+        "darwin": "Terminal",
+        "linux": "x-terminal-emulator"
+      }
+    },
+    {
+      "id": "open_github",
+      "label": "GitHub",
+      "icon": "github",
+      "color": "#475569",
+      "type": "url",
+      "payload": "https://github.com"
+    },
+    {
+      "id": "open_notebooklm",
+      "label": "NotebookLM",
+      "icon": "book-open",
+      "color": "#06b6d4",
+      "type": "url",
+      "payload": "https://notebooklm.google.com"
+    },
+    {
+      "id": "work_mode",
+      "label": "Work Mode",
+      "icon": "rocket",
+      "color": "#6366f1",
+      "type": "macro",
+      "payload": [
+        "open_ide",
+        "open_terminal",
+        "open_gemini"
+      ]
+    },
+    {
+      "id": "prompt_summarize",
+      "label": "Summarize",
+      "icon": "align-left",
+      "color": "#ec4899",
+      "type": "snippet",
+      "payload": "Summarize the key points in 3 concise bullets and 1 actionable takeaway:\n\n"
+    },
+    {
+      "id": "minimize_all",
+      "label": "Desktop",
+      "icon": "monitor",
+      "color": "#14b8a6",
+      "type": "hotkey",
+      "payload": [
+        "win",
+        "d"
+      ]
+    },
+    {
+      "id": "lock_pc",
+      "label": "Lock PC",
+      "icon": "lock",
+      "color": "#dc2626",
+      "type": "lock",
+      "payload": null
+    }
+  ]
+}
