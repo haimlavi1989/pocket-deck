@@ -38,7 +38,7 @@
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", sans-serif;
     }
 
-    /* Full-Bleed Edge-to-Edge Studio Shell (Fixes left notch gap) */
+    /* Full-Bleed Edge-to-Edge Studio Shell */
     .studio-shell {
       position: relative;
       width: 100vw;
@@ -612,6 +612,7 @@
         <span id="live-beacon" class="live-beacon"></span>
         <span class="brand-title">POCKET DECK</span>
         <span class="brand-ver">STUDIO</span>
+        <span id="awake-badge" class="brand-ver" style="display:none;color:#6ee7b7;border-color:rgba(16,185,129,0.4);background:rgba(16,185,129,0.14);">AWAKE</span>
       </div>
 
       <div id="deck-tabs" class="deck-tabs"></div>
@@ -887,6 +888,88 @@
       if (window.lucide) lucide.createIcons();
     }
 
+    function setAwakeBadge(active) {
+      const badge = document.getElementById("awake-badge");
+      if (badge) badge.style.display = active ? "inline-block" : "none";
+    }
+
+    function enableAndroidKeepAwake() {
+      let lockEngaged = false;
+
+      // 1. Native Wake Lock API (works when origin is treated as secure / HTTPS)
+      const requestNativeLock = async () => {
+        if (!("wakeLock" in navigator)) return false;
+        try {
+          await navigator.wakeLock.request("screen");
+          lockEngaged = true;
+          setAwakeBadge(true);
+          return true;
+        } catch {
+          return false;
+        }
+      };
+
+      // 2. Unmuted Silent Audio+Video Stream (prevents Android Chrome sleep over plain HTTP)
+      const startMediaStreamLock = async () => {
+        if (lockEngaged) return;
+        if (await requestNativeLock()) return;
+
+        try {
+          const canvas = document.createElement("canvas");
+          canvas.width = 16;
+          canvas.height = 16;
+          const ctx = canvas.getContext("2d");
+          let tick = 0;
+          setInterval(() => {
+            tick = (tick + 1) % 2;
+            ctx.fillStyle = tick ? "#010101" : "#000000";
+            ctx.fillRect(0, 0, 16, 16);
+          }, 1000);
+
+          const stream = canvas.captureStream(1);
+
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            const audioCtx = new AudioCtx();
+            if (audioCtx.state === "suspended") await audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            gain.gain.value = 0.0001;
+            const dest = audioCtx.createMediaStreamDestination();
+            osc.connect(gain);
+            gain.connect(dest);
+            osc.start();
+            dest.stream.getAudioTracks().forEach((track) => stream.addTrack(track));
+          }
+
+          const video = document.createElement("video");
+          video.muted = false;
+          video.loop = true;
+          video.playsInline = true;
+          video.setAttribute("playsinline", "");
+          video.style.cssText = "position:fixed;bottom:0;right:0;width:2px;height:2px;opacity:0.01;pointer-events:none;";
+          video.srcObject = stream;
+          document.body.appendChild(video);
+
+          await video.play();
+          lockEngaged = true;
+          setAwakeBadge(true);
+        } catch {
+          // Retries automatically on next tap
+        }
+      };
+
+      requestNativeLock();
+      document.addEventListener("touchend", startMediaStreamLock, { passive: true });
+      document.addEventListener("click", startMediaStreamLock, { passive: true });
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") {
+          lockEngaged = false;
+          startMediaStreamLock();
+        }
+      });
+    }
+
     async function init() {
       updateClock();
       setInterval(updateClock, 10000);
@@ -926,14 +1009,7 @@
 
       renderPage(0);
       connectWebSocket();
-
-      if ("wakeLock" in navigator) {
-        const keepAwake = () => navigator.wakeLock.request("screen").catch(() => {});
-        keepAwake();
-        document.addEventListener("visibilitychange", () => {
-          if (document.visibilityState === "visible") keepAwake();
-        });
-      }
+      enableAndroidKeepAwake();
     }
 
     init();
