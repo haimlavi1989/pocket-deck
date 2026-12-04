@@ -51,23 +51,47 @@
     .topbar {
       position: relative; z-index: 2; height: 26px;
       display: flex; align-items: center; justify-content: space-between;
-      flex-shrink: 0; padding: 0 2px;
+      flex-shrink: 0; padding: 0 2px; gap: 6px;
     }
 
-    .brand-cluster { display: flex; align-items: center; gap: 8px; }
+    .brand-cluster { display: flex; align-items: center; gap: 6px; min-width: 0; }
 
     .live-beacon {
-      width: 8px; height: 8px; border-radius: 50%;
+      width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
       background: #10b981; box-shadow: 0 0 10px #10b981, 0 0 20px rgba(16, 185, 129, 0.5);
       transition: background 0.2s, box-shadow 0.2s;
     }
     .live-beacon.offline { background: #ef4444; box-shadow: 0 0 10px #ef4444; }
 
-    .brand-title { font-size: 11px; font-weight: 800; letter-spacing: 1.8px; color: #cbd5e1; }
+    .brand-title { font-size: 11px; font-weight: 800; letter-spacing: 1.5px; color: #cbd5e1; white-space: nowrap; }
     .brand-ver {
       font-family: "JetBrains Mono", Consolas, monospace; font-size: 9px; font-weight: 700;
       padding: 1px 6px; border-radius: 4px;
       background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.28); color: #7dd3fc;
+    }
+
+    /* Interactive Context-Aware Profile Pill */
+    .profile-pill {
+      display: flex; align-items: center; gap: 5px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(56, 189, 248, 0.12);
+      color: #7dd3fc;
+      font-family: "JetBrains Mono", Consolas, monospace;
+      font-size: 9px; font-weight: 800; letter-spacing: 0.6px;
+      padding: 2px 8px; border-radius: 999px; cursor: pointer;
+      white-space: nowrap; transition: all 0.16s ease;
+    }
+    .profile-pill:active { transform: scale(0.95); }
+    .profile-pill.context-active {
+      background: rgba(16, 185, 129, 0.18);
+      border-color: rgba(16, 185, 129, 0.48);
+      color: #6ee7b7;
+      box-shadow: 0 0 10px rgba(16, 185, 129, 0.2);
+    }
+    .profile-pill.manual-pinned {
+      background: rgba(245, 158, 11, 0.18);
+      border-color: rgba(245, 158, 11, 0.48);
+      color: #fcd34d;
     }
 
     .deck-tabs {
@@ -79,15 +103,30 @@
     .deck-tab {
       border: none; background: transparent; color: var(--text-dim);
       font-family: "JetBrains Mono", Consolas, monospace; font-size: 10px; font-weight: 700;
-      letter-spacing: 0.6px; padding: 3px 12px; border-radius: 999px; cursor: pointer;
-      transition: all 0.16s ease;
+      letter-spacing: 0.6px; padding: 3px 10px; border-radius: 999px; cursor: pointer;
+      transition: all 0.16s ease; white-space: nowrap;
     }
     .deck-tab.active {
       background: linear-gradient(180deg, rgba(56, 189, 248, 0.24), rgba(59, 130, 246, 0.16));
       color: #e0f2fe; box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.45), 0 0 12px rgba(56, 189, 248, 0.2);
     }
 
-    .telemetry-right { display: flex; align-items: center; gap: 8px; }
+    .telemetry-right { display: flex; align-items: center; gap: 7px; }
+
+    /* Live CPU/RAM Telemetry Readout */
+    .sys-telemetry {
+      display: flex; align-items: center; gap: 5px;
+      background: rgba(6, 9, 16, 0.8);
+      border: 1px solid var(--border-hairline);
+      padding: 2px 8px; border-radius: 7px;
+      font-family: "JetBrains Mono", Consolas, monospace;
+      font-size: 9.5px; font-weight: 700; color: #94a3b8;
+      white-space: nowrap;
+    }
+    .sys-telemetry .load-warn { color: #fbbf24; }
+    .sys-telemetry .load-crit { color: #f87171; }
+    .tel-sep { opacity: 0.4; }
+
     .clock-readout { font-family: "JetBrains Mono", Consolas, monospace; font-size: 11px; font-weight: 700; color: #94a3b8; }
 
     .fs-btn {
@@ -104,6 +143,7 @@
 
     @media (orientation: portrait) {
       .workspace { grid-template-columns: 1fr; grid-template-rows: 1fr 140px; }
+      .brand-title { display: none; }
     }
 
     .matrix-frame {
@@ -231,7 +271,6 @@
     .trans-btn.play-key.is-playing { background: linear-gradient(180deg, rgba(16, 185, 129, 0.28) 0%, rgba(16, 185, 129, 0.14) 100%); border-color: rgba(16, 185, 129, 0.65); color: #a7f3d0; }
     .trans-btn.play-key.is-playing svg { color: #34d399; }
 
-    /* Auth / Pairing Modal */
     .auth-overlay {
       position: fixed; inset: 0; z-index: 200;
       background: rgba(3, 5, 10, 0.92); backdrop-filter: blur(12px);
@@ -272,13 +311,20 @@
       <div class="brand-cluster">
         <span id="live-beacon" class="live-beacon"></span>
         <span class="brand-title">POCKET DECK</span>
-        <span class="brand-ver">v3.0</span>
+        <button id="profile-pill" class="profile-pill" onclick="cycleProfileMode()" title="Tap to switch profile or return to AUTO">
+          <span id="profile-label">AUTO · DEFAULT</span>
+        </button>
         <span id="awake-badge" class="brand-ver" style="display:none;color:#6ee7b7;border-color:rgba(16,185,129,0.4);background:rgba(16,185,129,0.14);">AWAKE</span>
       </div>
 
       <div id="deck-tabs" class="deck-tabs"></div>
 
       <div class="telemetry-right">
+        <div class="sys-telemetry" title="PC CPU & RAM Utilization">
+          <span id="cpu-stat">CPU --%</span>
+          <span class="tel-sep">·</span>
+          <span id="ram-stat">RAM --%</span>
+        </div>
         <span id="clock" class="clock-readout">--:--</span>
         <button class="fs-btn" onclick="openAuthModal()" title="Pairing Token">
           <i data-lucide="key-round" style="width:12px;height:12px"></i>
@@ -348,7 +394,6 @@
     </div>
   </div>
 
-  <!-- Device Pairing Overlay -->
   <div id="auth-modal" class="auth-overlay">
     <div class="auth-card">
       <h3>Device Pairing Required</h3>
@@ -362,7 +407,10 @@
 
   <script>
     const TOKEN_STORAGE_KEY = "pocket_deck_token";
-    let allButtons = [];
+    let deckConfig = null;
+    let activeButtons = [];
+    let currentProfileId = "";
+    let currentContextMode = "auto";
     let gridCfg = { cols: 4, rows: 3 };
     let currentPage = 0;
     let totalPages = 1;
@@ -480,6 +528,58 @@
       if (window.lucide) lucide.createIcons();
     }
 
+    function applyTelemetryState(tel) {
+      if (!tel) return;
+      const cpuEl = document.getElementById("cpu-stat");
+      const ramEl = document.getElementById("ram-stat");
+      const cpu = Number(tel.cpu_percent ?? 0);
+      const ram = Number(tel.ram_percent ?? 0);
+
+      cpuEl.textContent = `CPU ${cpu}%`;
+      ramEl.textContent = `RAM ${ram}%`;
+
+      cpuEl.className = cpu >= 90 ? "load-crit" : (cpu >= 75 ? "load-warn" : "");
+      ramEl.className = ram >= 90 ? "load-crit" : (ram >= 75 ? "load-warn" : "");
+    }
+
+    function applyContextState(ctx) {
+      if (!ctx || !deckConfig) return;
+      const nextProfile = ctx.active_profile || "default";
+      const nextMode = ctx.mode || "auto";
+      currentContextMode = nextMode;
+
+      const profileObj = deckConfig.profiles?.[nextProfile];
+      const displayLabel = profileObj ? profileObj.label : "DEFAULT";
+      const prefix = nextMode === "manual" ? "PIN" : "AUTO";
+
+      const pill = document.getElementById("profile-pill");
+      document.getElementById("profile-label").textContent = `${prefix} · ${displayLabel}`;
+      pill.classList.toggle("context-active", nextMode === "auto" && nextProfile !== "default");
+      pill.classList.toggle("manual-pinned", nextMode === "manual");
+
+      if (nextProfile !== currentProfileId) {
+        currentProfileId = nextProfile;
+        activeButtons = profileObj ? profileObj.buttons : (deckConfig.buttons || []);
+        rebuildDeckTabs();
+        renderPage(0);
+      }
+    }
+
+    async function cycleProfileMode() {
+      if (!deckConfig) return;
+      if (navigator.vibrate) navigator.vibrate(25);
+      const keys = ["auto", "default", ...Object.keys(deckConfig.profiles || {})];
+      const currentKey = currentContextMode === "auto" ? "auto" : currentProfileId;
+      const nextKey = keys[(keys.indexOf(currentKey) + 1) % keys.length];
+
+      const res = await apiFetch(`/api/context/profile/${encodeURIComponent(nextKey)}`, { method: "POST" }).catch(() => null);
+      if (res && res.ok) {
+        const data = await res.json();
+        applyContextState(data.context);
+        showToast(`Profile: ${nextKey.toUpperCase()}`);
+      }
+    }
+
     function connectWebSocket() {
       const token = getAuthToken();
       if (!token) {
@@ -493,9 +593,11 @@
       ws.onopen = () => beacon.classList.remove("offline");
       ws.onmessage = (ev) => {
         const msg = JSON.parse(ev.data);
-        if (msg.type === "state") {
-          if (msg.data?.audio) applyAudioState(msg.data.audio);
-          if (msg.data?.media) applyMediaState(msg.data.media);
+        if (msg.type === "state" && msg.data) {
+          if (msg.data.audio) applyAudioState(msg.data.audio);
+          if (msg.data.media) applyMediaState(msg.data.media);
+          if (msg.data.telemetry) applyTelemetryState(msg.data.telemetry);
+          if (msg.data.context) applyContextState(msg.data.context);
         }
       };
       ws.onclose = (ev) => {
@@ -577,10 +679,23 @@
       track.addEventListener("pointercancel", endDrag);
     }
 
+    function rebuildDeckTabs() {
+      totalPages = Math.max(1, Math.ceil(activeButtons.length / (gridCfg.cols * gridCfg.rows)));
+      const tabs = document.getElementById("deck-tabs");
+      tabs.innerHTML = "";
+      for (let i = 0; i < totalPages; i++) {
+        const tab = document.createElement("button");
+        tab.className = "deck-tab";
+        tab.textContent = `DECK 0${i + 1}`;
+        tab.onclick = () => renderPage(i);
+        tabs.appendChild(tab);
+      }
+    }
+
     function renderPage(pageIdx) {
       currentPage = ((pageIdx % totalPages) + totalPages) % totalPages;
       const pageSize = gridCfg.cols * gridCfg.rows;
-      const slice = allButtons.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
+      const slice = activeButtons.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
 
       const grid = document.getElementById("grid");
       grid.innerHTML = "";
@@ -712,26 +827,22 @@
 
       try {
         const [cfgRes, stateRes] = await Promise.all([apiFetch("/api/config"), apiFetch("/api/state")]);
-        const cfg = await cfgRes.json();
+        deckConfig = await cfgRes.json();
         const st = await stateRes.json();
+
+        gridCfg = deckConfig.grid || { cols: 4, rows: 3 };
         if (st.audio) applyAudioState(st.audio);
         if (st.media) applyMediaState(st.media);
+        if (st.telemetry) applyTelemetryState(st.telemetry);
 
-        gridCfg = cfg.grid || { cols: 4, rows: 3 };
-        allButtons = cfg.buttons || [];
-        totalPages = Math.max(1, Math.ceil(allButtons.length / (gridCfg.cols * gridCfg.rows)));
-
-        const tabs = document.getElementById("deck-tabs");
-        tabs.innerHTML = "";
-        for (let i = 0; i < totalPages; i++) {
-          const tab = document.createElement("button");
-          tab.className = "deck-tab";
-          tab.textContent = `DECK 0${i + 1}`;
-          tab.onclick = () => renderPage(i);
-          tabs.appendChild(tab);
+        applyContextState(st.context || { active_profile: "default", mode: "auto" });
+        if (!currentProfileId) {
+          currentProfileId = "default";
+          activeButtons = deckConfig.buttons || [];
+          rebuildDeckTabs();
+          renderPage(0);
         }
 
-        renderPage(0);
         connectWebSocket();
         enableAndroidKeepAwake();
       } catch {

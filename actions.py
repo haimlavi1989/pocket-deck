@@ -13,20 +13,34 @@ from models import ActionType, ButtonConfig
 OS_NAME = platform.system().lower()
 
 VK_MAP: dict[str, int] = {
+    **{chr(c): c - 32 for c in range(ord("a"), ord("z") + 1)},
+    **{str(d): 0x30 + d for d in range(10)},
+    **{f"f{n}": 0x6F + n for n in range(1, 13)},
     "win": 0x5B,
     "winleft": 0x5B,
     "ctrl": 0x11,
     "shift": 0x10,
     "alt": 0x12,
-    "d": 0x44,
-    "h": 0x48,
-    "s": 0x53,
     "tab": 0x09,
+    "enter": 0x0D,
     "esc": 0x1B,
+    "space": 0x20,
+    "backspace": 0x08,
+    "delete": 0x2E,
     "left": 0x25,
+    "up": 0x26,
     "right": 0x27,
-    "oem_period": 0xBE,
+    "down": 0x28,
+    "=": 0xBB,
+    ",": 0xBC,
+    "-": 0xBD,
     ".": 0xBE,
+    "oem_period": 0xBE,
+    "/": 0xBF,
+    "`": 0xC0,
+    "[": 0xDB,
+    "\\": 0xDC,
+    "]": 0xDD,
     "nexttrack": 0xB0,
     "prevtrack": 0xB1,
     "mediastop": 0xB2,
@@ -34,7 +48,7 @@ VK_MAP: dict[str, int] = {
 }
 
 MEDIA_VKS = {0xB0, 0xB1, 0xB2, 0xB3}
-EXTENDED_VKS = {0x5B, 0x25, 0x27} | MEDIA_VKS
+EXTENDED_VKS = {0x5B, 0x25, 0x26, 0x27, 0x28, 0x2E} | MEDIA_VKS
 
 
 def _get_pyautogui() -> Any:
@@ -46,7 +60,7 @@ def _get_pyautogui() -> Any:
 
 
 def _win_native_hotkey(keys: list[str]) -> None:
-    user32: Any = ctypes.windll.user32
+    user32: Any = getattr(ctypes, "windll").user32
     codes = [VK_MAP[k.lower()] for k in keys]
 
     for vk in codes:
@@ -72,7 +86,7 @@ def _run_hotkey(payload: Any) -> None:
 
     if OS_NAME == "windows":
         if set(normalized) == {"win", "shift", "s"}:
-            os.startfile("ms-screenclip:")
+            getattr(os, "startfile")("ms-screenclip:")
             return
 
         if all(k in VK_MAP for k in normalized):
@@ -88,7 +102,7 @@ def _open_url(payload: Any) -> None:
     if not isinstance(payload, str):
         raise ValueError("URL payload must be a string")
     if OS_NAME == "windows":
-        os.startfile(payload)
+        getattr(os, "startfile")(payload)
         return
     webbrowser.open(payload)
 
@@ -141,7 +155,7 @@ def _open_app(payload: Any) -> None:
             _open_windows_terminal()
             return
         target = _resolve_windows_app(cmd)
-        os.startfile(target)
+        getattr(os, "startfile")(target)
     elif OS_NAME == "darwin":
         subprocess.Popen(["open", "-a", cmd])
     else:
@@ -150,7 +164,7 @@ def _open_app(payload: Any) -> None:
 
 def _lock_screen(_: Any) -> None:
     if OS_NAME == "windows":
-        ctypes.windll.user32.LockWorkStation()
+        getattr(ctypes, "windll").user32.LockWorkStation()
     elif OS_NAME == "darwin":
         subprocess.Popen(["pmset", "displaysleepnow"])
     else:

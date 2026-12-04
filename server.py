@@ -11,6 +11,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from audio_manager import AudioController
+from context_monitor import SystemContextMonitor
 from media_manager import MediaController
 from models import DeckConfig, ExecutionResult
 from registry import CommandRegistry
@@ -27,11 +28,19 @@ STATIC_DIR = BASE_DIR / "static"
 
 audio = AudioController()
 media = MediaController()
+monitor = SystemContextMonitor()
 commands = CommandRegistry()
 clients: set[WebSocket] = set()
 state: dict[str, Any] = {
     "audio": {},
     "media": {},
+    "telemetry": {"cpu_percent": 0, "ram_percent": 0},
+    "context": {
+        "process": "",
+        "title": "",
+        "active_profile": "default",
+        "mode": "auto",
+    },
 }
 
 
@@ -108,6 +117,17 @@ async def _cmd_media_prev() -> ExecutionResult:
     return ExecutionResult(triggered="media_prev", media=state["media"])
 
 
+def _sync_context_snapshot(config: DeckConfig) -> dict[str, str]:
+    fg = monitor.get_foreground_app()
+    current_ctx: dict[str, str] = dict(state["context"])
+    current_ctx["process"] = fg["process"]
+    current_ctx["title"] = fg["title"]
+
+    if current_ctx.get("mode", "auto") == "auto":
+        current_ctx["active_profile"] = config.resolve_profile_id(fg["process"], fg["title"])
+    return current_ctx
+
+
 async def system_monitor_loop() -> None:
     while True:
         await asyncio.sleep(0.6)
@@ -123,15 +143,28 @@ async def system_monitor_loop() -> None:
             state["media"] = new_media
             changed = True
 
+        new_telemetry = await asyncio.to_thread(monitor.get_telemetry)
+        if new_telemetry != state["telemetry"]:
+            state["telemetry"] = new_telemetry
+            changed = True
+
+        config = load_config()
+        new_context = await asyncio.to_thread(_sync_context_snapshot, config)
+        if new_context != state["context"]:
+            state["context"] = new_context
+            changed = True
+
         if changed:
             await broadcast_state()
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    load_config()  # Fail fast on startup if config.json has schema errors
+    config = load_config()
     state["audio"] = await asyncio.to_thread(audio.get_state)
     state["media"] = await media.get_state()
+    state["telemetry"] = await asyncio.to_thread(monitor.get_telemetry)
+    state["context"] = await asyncio.to_thread(_sync_context_snapshot, config)
     print_pairing_banner(get_local_ip(), port=8000)
     task = asyncio.create_task(system_monitor_loop())
     try:
@@ -142,7 +175,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
             await task
 
 
-app = FastAPI(title="Pocket Deck", version="3.0.0", lifespan=lifespan)
+app = FastAPI(title="Pocket Deck", version="3.1.0", lifespan=lifespan)
 
 if STATIC_DIR.exists():
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
@@ -160,8 +193,11 @@ def get_config() -> DeckConfig:
 
 @app.get("/api/state", dependencies=[Depends(require_auth)])
 async def get_state() -> dict[str, Any]:
+    config = load_config()
     state["audio"] = await asyncio.to_thread(audio.get_state)
     state["media"] = await media.get_state()
+    state["telemetry"] = await asyncio.to_thread(monitor.get_telemetry)
+    state["context"] = await asyncio.to_thread(_sync_context_snapshot, config)
     return state
 
 
@@ -192,6 +228,22 @@ async def trigger_button(button_id: str) -> ExecutionResult:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@app.post("/api/context/profile/{profile_id}", dependencies=[Depends(require_csrf_and_auth)])
+async def set_profile_mode(profile_id: str) -> dict[str, Any]:
+    config = load_config()
+    if profile_id == "auto":
+        state["context"]["mode"] = "auto"
+        state["context"] = await asyncio.to_thread(_sync_context_snapshot, config)
+    elif profile_id == "default" or profile_id in config.profiles:
+        state["context"]["mode"] = "manual"
+        state["context"]["active_profile"] = profile_id
+    else:
+        raise HTTPException(status_code=404, detail=f"Unknown profile: {profile_id}")
+
+    await broadcast_state()
+    return {"status": "ok", "context": state["context"]}
 
 
 @app.post("/api/volume/{level}", dependencies=[Depends(require_csrf_and_auth)])

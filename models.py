@@ -30,17 +30,43 @@ class ButtonConfig(BaseModel):
         return self
 
 
+class ProfileConfig(BaseModel):
+    label: str = Field(min_length=1, max_length=24)
+    match_processes: list[str] = Field(default_factory=list)
+    match_titles: list[str] = Field(default_factory=list)
+    buttons: list[ButtonConfig] = Field(default_factory=list)
+
+
 class DeckConfig(BaseModel):
     grid: GridConfig = Field(default_factory=GridConfig)
     audio_bar: list[ButtonConfig] = Field(default_factory=list)
     buttons: list[ButtonConfig] = Field(default_factory=list)
+    profiles: dict[str, ProfileConfig] = Field(default_factory=dict)
 
     def all_buttons(self) -> dict[str, ButtonConfig]:
-        return {btn.id: btn for btn in [*self.audio_bar, *self.buttons]}
+        profile_buttons = [btn for profile in self.profiles.values() for btn in profile.buttons]
+        return {btn.id: btn for btn in [*self.audio_bar, *self.buttons, *profile_buttons]}
+
+    def resolve_profile_id(self, process_name: str, window_title: str) -> str:
+        proc = process_name.strip().lower()
+        title = window_title.strip().lower()
+        if not proc and not title:
+            return "default"
+
+        for profile_id, profile in self.profiles.items():
+            proc_matches = any(p.lower() == proc for p in profile.match_processes if proc)
+            title_matches = any(t.lower() in title for t in profile.match_titles if title)
+            if proc_matches or title_matches:
+                return profile_id
+        return "default"
 
     @model_validator(mode="after")
     def validate_integrity(self) -> "DeckConfig":
-        combined = [*self.audio_bar, *self.buttons]
+        if "default" in self.profiles:
+            raise ValueError("'default' is a reserved profile name; define default buttons at root")
+
+        profile_buttons = [btn for profile in self.profiles.values() for btn in profile.buttons]
+        combined = [*self.audio_bar, *self.buttons, *profile_buttons]
         seen: set[str] = set()
         for btn in combined:
             if btn.id in seen:
@@ -49,7 +75,6 @@ class DeckConfig(BaseModel):
 
         registry = {btn.id: btn for btn in combined}
 
-        # Validate macro targets and detect cyclic dependencies
         def check_macro(macro_id: str, visiting: set[str]) -> None:
             if macro_id in visiting:
                 raise ValueError(f"Cyclic macro dependency detected involving '{macro_id}'")

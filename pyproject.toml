@@ -4,14 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pocket-deck"
-version = "3.0.0"
-description = "Authenticated, local-network programmable Stream Deck with Windows Core Audio & Media console"
+version = "3.1.0"
+description = "Authenticated, context-aware local-network Stream Deck with Windows Core Audio & Media console"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115.0",
     "uvicorn[standard]>=0.32.0",
     "pyautogui>=0.9.54",
+    "psutil>=6.0.0",
     "qrcode>=8.0",
     "pycaw>=20240210; sys_platform == 'win32'",
     "comtypes>=1.4.0; sys_platform == 'win32'",
