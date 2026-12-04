@@ -12,6 +12,7 @@ def _get_pyautogui():
     import pyautogui
 
     pyautogui.FAILSAFE = False
+    pyautogui.PAUSE = 0.01
     return pyautogui
 
 
@@ -53,6 +54,19 @@ def _lock_screen(_: Any) -> None:
         subprocess.Popen(["pmset", "displaysleepnow"])
     else:
         subprocess.Popen(["loginctl", "lock-session"])
+
+
+def set_volume(level: int) -> None:
+    clamped = max(0, min(100, int(level)))
+    if OS_NAME == "darwin":
+        subprocess.Popen(["osascript", "-e", f"set volume output volume {clamped}"])
+        return
+
+    pyautogui = _get_pyautogui()
+    pyautogui.press("volumedown", presses=50)
+    steps = round(clamped / 2)
+    if steps > 0:
+        pyautogui.press("volumeup", presses=steps)
 
 
 def execute_action(action_type: str, payload: Any, registry: dict[str, dict]) -> None:

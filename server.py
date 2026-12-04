@@ -7,7 +7,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from actions import execute_action
+from actions import execute_action, set_volume
 
 BASE_DIR = Path(__file__).parent
 CONFIG_PATH = BASE_DIR / "config.json"
@@ -66,3 +66,14 @@ def trigger_button(button_id: str):
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
     return {"status": "ok", "triggered": button_id}
+
+
+@app.post("/api/volume/{level}")
+def update_volume(level: int):
+    if not 0 <= level <= 100:
+        raise HTTPException(status_code=400, detail="Volume must be between 0 and 100")
+    try:
+        set_volume(level)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    return {"status": "ok", "volume": level}
