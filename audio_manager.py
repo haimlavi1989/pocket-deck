@@ -1,5 +1,6 @@
 import platform
 import warnings
+from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
 
@@ -7,12 +8,13 @@ IS_WINDOWS = platform.system().lower() == "windows"
 
 
 @contextmanager
-def _com_scope():
+def _com_scope() -> Iterator[None]:
     if not IS_WINDOWS:
         yield
         return
-    import comtypes
+    import comtypes as _comtypes
 
+    comtypes: Any = _comtypes
     initialized = False
     try:
         comtypes.CoInitialize()
@@ -26,7 +28,6 @@ def _com_scope():
     finally:
         if initialized:
             comtypes.CoUninitialize()
-
 
 def _get_endpoint(device: Any) -> Any:
     if hasattr(device, "EndpointVolume"):

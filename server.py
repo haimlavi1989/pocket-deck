@@ -1,17 +1,25 @@
 import asyncio
 import json
 import socket
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from actions import execute_action
 from audio_manager import AudioController
 from media_manager import MediaController
+from models import DeckConfig, ExecutionResult
+from registry import CommandRegistry
+from security import (
+    authenticate_websocket,
+    print_pairing_banner,
+    require_auth,
+    require_csrf_and_auth,
+)
 
 BASE_DIR = Path(__file__).parent
 CONFIG_PATH = BASE_DIR / "config.json"
@@ -19,6 +27,7 @@ STATIC_DIR = BASE_DIR / "static"
 
 audio = AudioController()
 media = MediaController()
+commands = CommandRegistry()
 clients: set[WebSocket] = set()
 state: dict[str, Any] = {
     "audio": {},
@@ -26,20 +35,16 @@ state: dict[str, Any] = {
 }
 
 
-def load_config() -> dict[str, Any]:
-    return json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
-
-
-def build_registry(config: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    items = config.get("buttons", []) + config.get("audio_bar", [])
-    return {item["id"]: item for item in items}
+def load_config() -> DeckConfig:
+    raw = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+    return DeckConfig.model_validate(raw)
 
 
 def get_local_ip() -> str:
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
             s.connect(("8.8.8.8", 80))
-            return s.getsockname()[0]
+            return str(s.getsockname()[0])
     except OSError:
         return "127.0.0.1"
 
@@ -56,6 +61,51 @@ async def broadcast_state() -> None:
             stale.append(ws)
     for ws in stale:
         clients.discard(ws)
+
+
+# --- Built-in Hardware & Media Commands ---
+
+
+@commands.register("vol_mute")
+async def _cmd_vol_mute() -> ExecutionResult:
+    state["audio"] = await asyncio.to_thread(audio.toggle_mute)
+    await broadcast_state()
+    return ExecutionResult(triggered="vol_mute", audio=state["audio"])
+
+
+@commands.register("vol_down")
+async def _cmd_vol_down() -> ExecutionResult:
+    state["audio"] = await asyncio.to_thread(audio.step_volume, -5)
+    await broadcast_state()
+    return ExecutionResult(triggered="vol_down", audio=state["audio"])
+
+
+@commands.register("vol_up")
+async def _cmd_vol_up() -> ExecutionResult:
+    state["audio"] = await asyncio.to_thread(audio.step_volume, 5)
+    await broadcast_state()
+    return ExecutionResult(triggered="vol_up", audio=state["audio"])
+
+
+@commands.register("media_play")
+async def _cmd_media_play() -> ExecutionResult:
+    state["media"] = await media.toggle_play_pause()
+    await broadcast_state()
+    return ExecutionResult(triggered="media_play", media=state["media"])
+
+
+@commands.register("media_next")
+async def _cmd_media_next() -> ExecutionResult:
+    state["media"] = await media.next_track()
+    await broadcast_state()
+    return ExecutionResult(triggered="media_next", media=state["media"])
+
+
+@commands.register("media_prev")
+async def _cmd_media_prev() -> ExecutionResult:
+    state["media"] = await media.prev_track()
+    await broadcast_state()
+    return ExecutionResult(triggered="media_prev", media=state["media"])
 
 
 async def system_monitor_loop() -> None:
@@ -78,10 +128,11 @@ async def system_monitor_loop() -> None:
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI):
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    load_config()  # Fail fast on startup if config.json has schema errors
     state["audio"] = await asyncio.to_thread(audio.get_state)
     state["media"] = await media.get_state()
-    print(f"\nPocket Deck running! Open on your phone: http://{get_local_ip()}:8000\n")
+    print_pairing_banner(get_local_ip(), port=8000)
     task = asyncio.create_task(system_monitor_loop())
     try:
         yield
@@ -91,31 +142,33 @@ async def lifespan(_: FastAPI):
             await task
 
 
-app = FastAPI(title="Pocket Deck", version="2.2.0", lifespan=lifespan)
+app = FastAPI(title="Pocket Deck", version="3.0.0", lifespan=lifespan)
 
 if STATIC_DIR.exists():
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
 @app.get("/")
-def serve_ui():
+def serve_ui() -> FileResponse:
     return FileResponse(STATIC_DIR / "index.html")
 
 
-@app.get("/api/config")
-def get_config():
+@app.get("/api/config", dependencies=[Depends(require_auth)])
+def get_config() -> DeckConfig:
     return load_config()
 
 
-@app.get("/api/state")
-async def get_state():
+@app.get("/api/state", dependencies=[Depends(require_auth)])
+async def get_state() -> dict[str, Any]:
     state["audio"] = await asyncio.to_thread(audio.get_state)
     state["media"] = await media.get_state()
     return state
 
 
 @app.websocket("/ws")
-async def websocket_endpoint(ws: WebSocket):
+async def websocket_endpoint(ws: WebSocket) -> None:
+    if not await authenticate_websocket(ws):
+        return
     await ws.accept()
     clients.add(ws)
     try:
@@ -126,47 +179,23 @@ async def websocket_endpoint(ws: WebSocket):
         clients.discard(ws)
 
 
-@app.post("/api/trigger/{button_id}")
-async def trigger_button(button_id: str):
-    if button_id == "vol_mute":
-        state["audio"] = await asyncio.to_thread(audio.toggle_mute)
-        await broadcast_state()
-        return {"status": "ok", "triggered": button_id, "audio": state["audio"]}
-    if button_id == "vol_down":
-        state["audio"] = await asyncio.to_thread(audio.step_volume, -5)
-        await broadcast_state()
-        return {"status": "ok", "triggered": button_id, "audio": state["audio"]}
-    if button_id == "vol_up":
-        state["audio"] = await asyncio.to_thread(audio.step_volume, 5)
-        await broadcast_state()
-        return {"status": "ok", "triggered": button_id, "audio": state["audio"]}
-    if button_id == "media_play":
-        state["media"] = await media.toggle_play_pause()
-        await broadcast_state()
-        return {"status": "ok", "triggered": button_id, "media": state["media"]}
-    if button_id == "media_next":
-        state["media"] = await media.next_track()
-        await broadcast_state()
-        return {"status": "ok", "triggered": button_id, "media": state["media"]}
-    if button_id == "media_prev":
-        state["media"] = await media.prev_track()
-        await broadcast_state()
-        return {"status": "ok", "triggered": button_id, "media": state["media"]}
-
+@app.post(
+    "/api/trigger/{button_id}",
+    response_model=ExecutionResult,
+    dependencies=[Depends(require_csrf_and_auth)],
+)
+async def trigger_button(button_id: str) -> ExecutionResult:
     config = load_config()
-    registry = build_registry(config)
-    btn = registry.get(button_id)
-    if not btn:
-        raise HTTPException(status_code=404, detail=f"Unknown button_id: {button_id}")
     try:
-        await asyncio.to_thread(execute_action, btn["type"], btn["payload"], registry)
+        return await commands.execute(button_id, config)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
-    return {"status": "ok", "triggered": button_id}
 
 
-@app.post("/api/volume/{level}")
-async def update_volume(level: int):
+@app.post("/api/volume/{level}", dependencies=[Depends(require_csrf_and_auth)])
+async def update_volume(level: int) -> dict[str, Any]:
     if not 0 <= level <= 100:
         raise HTTPException(status_code=400, detail="Volume must be between 0 and 100")
     state["audio"] = await asyncio.to_thread(audio.set_volume, level)
@@ -174,15 +203,15 @@ async def update_volume(level: int):
     return {"status": "ok", "audio": state["audio"]}
 
 
-@app.post("/api/audio/mic-mute")
-async def toggle_mic():
+@app.post("/api/audio/mic-mute", dependencies=[Depends(require_csrf_and_auth)])
+async def toggle_mic() -> dict[str, Any]:
     state["audio"] = await asyncio.to_thread(audio.toggle_mic_mute)
     await broadcast_state()
     return {"status": "ok", "audio": state["audio"]}
 
 
-@app.post("/api/audio/switch-output")
-async def switch_output():
+@app.post("/api/audio/switch-output", dependencies=[Depends(require_csrf_and_auth)])
+async def switch_output() -> dict[str, Any]:
     state["audio"] = await asyncio.to_thread(audio.cycle_output_device)
     await broadcast_state()
     return {"status": "ok", "audio": state["audio"]}

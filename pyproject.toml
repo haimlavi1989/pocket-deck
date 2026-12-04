@@ -4,21 +4,22 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pocket-deck"
-version = "2.2.0"
-description = "Programmable local-network Stream Deck with Windows Core Audio & Media console"
+version = "3.0.0"
+description = "Authenticated, local-network programmable Stream Deck with Windows Core Audio & Media console"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115.0",
     "uvicorn[standard]>=0.32.0",
     "pyautogui>=0.9.54",
+    "qrcode>=8.0",
     "pycaw>=20240210; sys_platform == 'win32'",
     "comtypes>=1.4.0; sys_platform == 'win32'",
     "winrt-Windows.Media.Control>=2.0.0; sys_platform == 'win32'",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.3.0", "httpx>=0.27.0", "ruff>=0.7.0"]
+dev = ["pytest>=8.3.0", "httpx>=0.27.0", "ruff>=0.7.0", "mypy>=1.13.0"]
 
 [tool.ruff]
 line-length = 100
@@ -26,6 +27,11 @@ target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

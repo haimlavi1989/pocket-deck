@@ -18,33 +18,19 @@
       --border-hairline: rgba(255, 255, 255, 0.08);
       --text-primary: #f8fafc;
       --text-dim: #64748b;
-      --cyan-glow: #38bdf8;
     }
 
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-      user-select: none;
-    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
 
     html, body {
-      margin: 0;
-      padding: 0;
-      width: 100vw;
-      height: 100dvh;
-      overflow: hidden;
-      background-color: var(--bg-void);
-      color: var(--text-primary);
+      margin: 0; padding: 0; width: 100vw; height: 100dvh; overflow: hidden;
+      background-color: var(--bg-void); color: var(--text-primary);
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", sans-serif;
     }
 
-    /* Full-Bleed Edge-to-Edge Studio Shell */
     .studio-shell {
-      position: relative;
-      width: 100vw;
-      height: 100dvh;
-      display: flex;
-      flex-direction: column;
+      position: relative; width: 100vw; height: 100dvh;
+      display: flex; flex-direction: column;
       background:
         radial-gradient(circle at 18% 12%, rgba(56, 189, 248, 0.14), transparent 42%),
         radial-gradient(circle at 82% 88%, rgba(99, 102, 241, 0.14), transparent 45%),
@@ -56,165 +42,81 @@
       gap: 8px;
     }
 
-    /* Subtle Engineering Micro-Grid Overlay */
     .studio-shell::before {
-      content: "";
-      position: absolute;
-      inset: 0;
+      content: ""; position: absolute; inset: 0;
       background-image: radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px);
-      background-size: 18px 18px;
-      pointer-events: none;
+      background-size: 18px 18px; pointer-events: none;
     }
 
-    /* Top Telemetry Strip */
     .topbar {
-      position: relative;
-      z-index: 2;
-      height: 26px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-shrink: 0;
-      padding: 0 2px;
+      position: relative; z-index: 2; height: 26px;
+      display: flex; align-items: center; justify-content: space-between;
+      flex-shrink: 0; padding: 0 2px;
     }
 
-    .brand-cluster {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
+    .brand-cluster { display: flex; align-items: center; gap: 8px; }
 
     .live-beacon {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: #10b981;
-      box-shadow: 0 0 10px #10b981, 0 0 20px rgba(16, 185, 129, 0.5);
+      width: 8px; height: 8px; border-radius: 50%;
+      background: #10b981; box-shadow: 0 0 10px #10b981, 0 0 20px rgba(16, 185, 129, 0.5);
       transition: background 0.2s, box-shadow 0.2s;
     }
+    .live-beacon.offline { background: #ef4444; box-shadow: 0 0 10px #ef4444; }
 
-    .live-beacon.offline {
-      background: #ef4444;
-      box-shadow: 0 0 10px #ef4444;
-    }
-
-    .brand-title {
-      font-size: 11px;
-      font-weight: 800;
-      letter-spacing: 1.8px;
-      color: #cbd5e1;
-    }
-
+    .brand-title { font-size: 11px; font-weight: 800; letter-spacing: 1.8px; color: #cbd5e1; }
     .brand-ver {
-      font-family: "JetBrains Mono", Consolas, monospace;
-      font-size: 9px;
-      font-weight: 700;
-      padding: 1px 6px;
-      border-radius: 4px;
-      background: rgba(56, 189, 248, 0.12);
-      border: 1px solid rgba(56, 189, 248, 0.28);
-      color: #7dd3fc;
+      font-family: "JetBrains Mono", Consolas, monospace; font-size: 9px; font-weight: 700;
+      padding: 1px 6px; border-radius: 4px;
+      background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.28); color: #7dd3fc;
     }
 
-    /* Deck Switcher Pills */
     .deck-tabs {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      background: rgba(6, 9, 16, 0.85);
-      border: 1px solid var(--border-hairline);
-      padding: 2px;
-      border-radius: 999px;
-      backdrop-filter: blur(10px);
+      display: flex; align-items: center; gap: 4px;
+      background: rgba(6, 9, 16, 0.85); border: 1px solid var(--border-hairline);
+      padding: 2px; border-radius: 999px; backdrop-filter: blur(10px);
     }
 
     .deck-tab {
-      border: none;
-      background: transparent;
-      color: var(--text-dim);
-      font-family: "JetBrains Mono", Consolas, monospace;
-      font-size: 10px;
-      font-weight: 700;
-      letter-spacing: 0.6px;
-      padding: 3px 12px;
-      border-radius: 999px;
-      cursor: pointer;
+      border: none; background: transparent; color: var(--text-dim);
+      font-family: "JetBrains Mono", Consolas, monospace; font-size: 10px; font-weight: 700;
+      letter-spacing: 0.6px; padding: 3px 12px; border-radius: 999px; cursor: pointer;
       transition: all 0.16s ease;
     }
-
     .deck-tab.active {
       background: linear-gradient(180deg, rgba(56, 189, 248, 0.24), rgba(59, 130, 246, 0.16));
-      color: #e0f2fe;
-      box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.45), 0 0 12px rgba(56, 189, 248, 0.2);
+      color: #e0f2fe; box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.45), 0 0 12px rgba(56, 189, 248, 0.2);
     }
 
-    .telemetry-right {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .clock-readout {
-      font-family: "JetBrains Mono", Consolas, monospace;
-      font-size: 11px;
-      font-weight: 700;
-      color: #94a3b8;
-      letter-spacing: 0.5px;
-    }
+    .telemetry-right { display: flex; align-items: center; gap: 8px; }
+    .clock-readout { font-family: "JetBrains Mono", Consolas, monospace; font-size: 11px; font-weight: 700; color: #94a3b8; }
 
     .fs-btn {
-      width: 24px;
-      height: 24px;
-      border-radius: 7px;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid var(--border-hairline);
-      color: #94a3b8;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      padding: 0;
+      width: 24px; height: 24px; border-radius: 7px;
+      background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border-hairline);
+      color: #94a3b8; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;
     }
 
-    /* Main Split Console Workspace */
     .workspace {
-      position: relative;
-      z-index: 2;
-      flex: 1;
-      display: grid;
-      grid-template-columns: 1fr minmax(175px, 25%);
-      gap: 10px;
-      min-height: 0;
-      min-width: 0;
+      position: relative; z-index: 2; flex: 1;
+      display: grid; grid-template-columns: 1fr minmax(175px, 25%);
+      gap: 10px; min-height: 0; min-width: 0;
     }
 
     @media (orientation: portrait) {
-      .workspace {
-        grid-template-columns: 1fr;
-        grid-template-rows: 1fr 140px;
-      }
+      .workspace { grid-template-columns: 1fr; grid-template-rows: 1fr 140px; }
     }
 
-    /* Left: 4x3 Illuminated Keycap Matrix */
     .matrix-frame {
-      background: var(--surface-panel);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 20px;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 10px 28px rgba(0, 0, 0, 0.55);
-      padding: 9px;
-      display: flex;
-      min-height: 0;
-      min-width: 0;
+      background: var(--surface-panel); border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 20px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 10px 28px rgba(0, 0, 0, 0.55);
+      padding: 9px; display: flex; min-height: 0; min-width: 0;
     }
 
     #grid {
-      flex: 1;
-      display: grid;
+      flex: 1; display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
       grid-template-rows: repeat(3, minmax(0, 1fr));
-      gap: 9px;
-      min-height: 0;
-      min-width: 0;
+      gap: 9px; min-height: 0; min-width: 0;
     }
 
     @media (orientation: portrait) {
@@ -224,394 +126,144 @@
       }
     }
 
-    /* Hardware Tactile Keycap */
     .keycap {
       position: relative;
       background: linear-gradient(165deg, var(--key-top) 0%, var(--key-bottom) 100%);
       border: 1px solid var(--accent-border, rgba(255, 255, 255, 0.09));
       border-radius: 15px;
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.12),
-        inset 0 -3px 0 rgba(0, 0, 0, 0.65),
-        0 5px 12px rgba(0, 0, 0, 0.5);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: clamp(3px, 0.9vh, 6px);
-      padding: 4px;
-      cursor: pointer;
-      overflow: hidden;
-      min-height: 0;
-      min-width: 0;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 -3px 0 rgba(0, 0, 0, 0.65), 0 5px 12px rgba(0, 0, 0, 0.5);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: clamp(3px, 0.9vh, 6px); padding: 4px; cursor: pointer; overflow: hidden; min-height: 0; min-width: 0;
       transition: transform 0.07s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.14s ease, box-shadow 0.14s ease;
     }
-
-    /* Ambient Backlit Core */
     .keycap::before {
-      content: "";
-      position: absolute;
-      inset: 0;
+      content: ""; position: absolute; inset: 0;
       background: radial-gradient(circle at 50% 28%, var(--accent-glow, rgba(56, 189, 248, 0.22)), transparent 72%);
       pointer-events: none;
     }
-
-    /* Finger Spotlight Sheen */
-    .keycap::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: radial-gradient(110px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.11), transparent 70%);
-      opacity: 0;
-      transition: opacity 0.2s ease;
-      pointer-events: none;
-    }
-
-    .keycap:hover::after,
-    .keycap.touch-hover::after {
-      opacity: 1;
-    }
-
-    .keycap:active,
-    .keycap.pressed {
+    .keycap:active, .keycap.pressed {
       transform: translateY(2.5px) scale(0.95);
       border-color: var(--accent, #38bdf8);
-      box-shadow:
-        inset 0 2px 14px var(--accent-glow, rgba(56, 189, 248, 0.35)),
-        0 0 18px var(--accent-glow, rgba(56, 189, 248, 0.4));
+      box-shadow: inset 0 2px 14px var(--accent-glow, rgba(56, 189, 248, 0.35)), 0 0 18px var(--accent-glow, rgba(56, 189, 248, 0.4));
     }
 
-    /* Corner Micro-LED */
     .key-led {
-      position: absolute;
-      top: 7px;
-      right: 8px;
-      width: 4px;
-      height: 4px;
-      border-radius: 50%;
-      background: var(--accent, #38bdf8);
-      opacity: 0.45;
-      transition: opacity 0.12s, box-shadow 0.12s, transform 0.12s;
+      position: absolute; top: 7px; right: 8px; width: 4px; height: 4px; border-radius: 50%;
+      background: var(--accent, #38bdf8); opacity: 0.45;
     }
-
-    .keycap.pressed .key-led {
-      opacity: 1;
-      transform: scale(1.4);
-      box-shadow: 0 0 8px var(--accent, #38bdf8);
-    }
+    .keycap.pressed .key-led { opacity: 1; transform: scale(1.4); box-shadow: 0 0 8px var(--accent, #38bdf8); }
 
     .icon-well {
-      width: clamp(28px, 7.6vh, 42px);
-      height: clamp(28px, 7.6vh, 42px);
-      border-radius: 11px;
+      width: clamp(28px, 7.6vh, 42px); height: clamp(28px, 7.6vh, 42px); border-radius: 11px;
       background: var(--accent-soft, rgba(56, 189, 248, 0.15));
       border: 1px solid var(--accent-border, rgba(56, 189, 248, 0.35));
-      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      z-index: 1;
-      flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center; z-index: 1; flex-shrink: 0;
     }
+    .icon-well svg { width: clamp(15px, 4vh, 21px); height: clamp(15px, 4vh, 21px); color: var(--accent, #38bdf8); stroke-width: 2.1; }
+    .key-label { font-size: clamp(11px, 2.6vh, 13px); font-weight: 600; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 92%; z-index: 1; }
+    .key-tag { font-family: "JetBrains Mono", Consolas, monospace; font-size: 8.5px; font-weight: 700; letter-spacing: 0.6px; color: var(--text-dim); z-index: 1; }
+    @media (max-height: 350px) { .key-tag { display: none; } }
 
-    .icon-well svg {
-      width: clamp(15px, 4vh, 21px);
-      height: clamp(15px, 4vh, 21px);
-      color: var(--accent, #38bdf8);
-      stroke-width: 2.1;
-    }
-
-    .key-label {
-      font-size: clamp(11px, 2.6vh, 13px);
-      font-weight: 600;
-      color: var(--text-primary);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      max-width: 92%;
-      line-height: 1.15;
-      z-index: 1;
-    }
-
-    .key-tag {
-      font-family: "JetBrains Mono", Consolas, monospace;
-      font-size: 8.5px;
-      font-weight: 700;
-      letter-spacing: 0.6px;
-      color: var(--text-dim);
-      line-height: 1;
-      z-index: 1;
-    }
-
-    @media (max-height: 350px) {
-      .key-tag { display: none; }
-    }
-
-    /* Right: Vertical Studio Audio & Hardware Mixer Strip */
     .mixer-strip {
-      background: var(--surface-panel);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 20px;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 10px 28px rgba(0, 0, 0, 0.55);
-      padding: 9px;
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-      min-height: 0;
-      min-width: 0;
+      background: var(--surface-panel); border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 20px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 10px 28px rgba(0, 0, 0, 0.55);
+      padding: 9px; display: flex; flex-direction: column; gap: 7px; min-height: 0; min-width: 0;
     }
 
-    /* Hardware Mic & Output Switcher Buttons */
-    .hw-cluster {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      flex-shrink: 0;
-    }
-
+    .hw-cluster { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
     .hw-switch {
-      height: 36px;
-      border-radius: 11px;
-      border: 1px solid rgba(255, 255, 255, 0.09);
+      height: 36px; border-radius: 11px; border: 1px solid rgba(255, 255, 255, 0.09);
       background: linear-gradient(180deg, #182030 0%, #0e131e 100%);
-      color: var(--text-primary);
-      padding: 0 9px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      cursor: pointer;
-      transition: all 0.14s ease;
+      color: var(--text-primary); padding: 0 9px;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px; cursor: pointer;
     }
-
-    .hw-switch:active { transform: scale(0.96); }
-
-    .hw-switch-left {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      min-width: 0;
-    }
-
-    .hw-switch-left svg {
-      width: 15px;
-      height: 15px;
-      color: #38bdf8;
-      flex-shrink: 0;
-    }
-
-    .hw-name {
-      font-size: 11px;
-      font-weight: 600;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .hw-badge {
-      font-family: "JetBrains Mono", Consolas, monospace;
-      font-size: 9px;
-      font-weight: 800;
-      padding: 2px 6px;
-      border-radius: 5px;
-      background: rgba(16, 185, 129, 0.18);
-      color: #6ee7b7;
-      flex-shrink: 0;
-    }
-
-    .hw-switch.mic-muted {
-      background: linear-gradient(180deg, rgba(239, 68, 68, 0.26) 0%, rgba(127, 29, 29, 0.32) 100%);
-      border-color: rgba(239, 68, 68, 0.65);
-      box-shadow: 0 0 14px rgba(239, 68, 68, 0.22);
-    }
-
+    .hw-switch-left { display: flex; align-items: center; gap: 7px; min-width: 0; }
+    .hw-switch-left svg { width: 15px; height: 15px; color: #38bdf8; flex-shrink: 0; }
+    .hw-name { font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hw-badge { font-family: "JetBrains Mono", Consolas, monospace; font-size: 9px; font-weight: 800; padding: 2px 6px; border-radius: 5px; background: rgba(16, 185, 129, 0.18); color: #6ee7b7; }
+    .hw-switch.mic-muted { background: linear-gradient(180deg, rgba(239, 68, 68, 0.26) 0%, rgba(127, 29, 29, 0.32) 100%); border-color: rgba(239, 68, 68, 0.65); }
     .hw-switch.mic-muted svg { color: #f87171; }
     .hw-switch.mic-muted .hw-badge { background: rgba(239, 68, 68, 0.35); color: #fecaca; }
 
-    /* Capacitive Vertical Fader Section */
-    .fader-box {
-      flex: 1;
-      display: flex;
-      gap: 7px;
-      min-height: 0;
-    }
-
+    .fader-box { flex: 1; display: flex; gap: 7px; min-height: 0; }
     .fader-track {
-      position: relative;
-      flex: 1;
-      background: #060911;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 13px;
-      box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.85);
-      overflow: hidden;
-      cursor: ns-resize;
-      touch-action: none;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      padding: 8px 10px;
+      position: relative; flex: 1; background: #060911; border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 13px; box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.85);
+      overflow: hidden; cursor: ns-resize; touch-action: none;
+      display: flex; flex-direction: column; justify-content: space-between; padding: 8px 10px;
     }
-
-    /* Segmented Scale Ticks */
     .fader-ticks {
-      position: absolute;
-      inset: 8px 10px;
-      background-image: repeating-linear-gradient(
-        to top,
-        rgba(255, 255, 255, 0.12) 0px,
-        rgba(255, 255, 255, 0.12) 1px,
-        transparent 1px,
-        transparent 8px
-      );
-      pointer-events: none;
-      z-index: 1;
+      position: absolute; inset: 8px 10px;
+      background-image: repeating-linear-gradient(to top, rgba(255, 255, 255, 0.12) 0px, rgba(255, 255, 255, 0.12) 1px, transparent 1px, transparent 8px);
+      pointer-events: none; z-index: 1;
     }
-
     .fader-fill {
-      position: absolute;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      height: 65%;
+      position: absolute; left: 0; right: 0; bottom: 0; height: 65%;
       background: linear-gradient(to top, rgba(59, 130, 246, 0.35) 0%, rgba(56, 189, 248, 0.62) 100%);
-      border-top: 2px solid #7dd3fc;
-      box-shadow: 0 -4px 16px rgba(56, 189, 248, 0.45);
-      pointer-events: none;
-      transition: height 0.06s linear;
+      border-top: 2px solid #7dd3fc; box-shadow: 0 -4px 16px rgba(56, 189, 248, 0.45);
+      pointer-events: none; transition: height 0.06s linear;
     }
+    .fader-track.muted-state .fader-fill { background: linear-gradient(to top, rgba(239, 68, 68, 0.25), rgba(239, 68, 68, 0.45)); border-top-color: #f87171; box-shadow: none; }
+    .fader-meta { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; pointer-events: none; }
+    .fader-label { font-family: "JetBrains Mono", Consolas, monospace; font-size: 9px; font-weight: 800; letter-spacing: 1px; color: #94a3b8; }
+    .fader-val { position: relative; z-index: 2; font-family: "JetBrains Mono", Consolas, monospace; font-size: 18px; font-weight: 800; color: #f8fafc; pointer-events: none; }
 
-    .fader-track.muted-state .fader-fill {
-      background: linear-gradient(to top, rgba(239, 68, 68, 0.25), rgba(239, 68, 68, 0.45));
-      border-top-color: #f87171;
-      box-shadow: none;
-    }
-
-    .fader-meta {
-      position: relative;
-      z-index: 2;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      pointer-events: none;
-    }
-
-    .fader-label {
-      font-family: "JetBrains Mono", Consolas, monospace;
-      font-size: 9px;
-      font-weight: 800;
-      letter-spacing: 1px;
-      color: #94a3b8;
-    }
-
-    .fader-val {
-      position: relative;
-      z-index: 2;
-      font-family: "JetBrains Mono", Consolas, monospace;
-      font-size: 18px;
-      font-weight: 800;
-      color: #f8fafc;
-      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
-      pointer-events: none;
-    }
-
-    /* Fine Step Buttons beside Fader */
-    .fader-steps {
-      width: 36px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
+    .fader-steps { width: 36px; display: flex; flex-direction: column; gap: 6px; }
     .step-btn {
-      flex: 1;
-      border-radius: 10px;
-      border: 1px solid rgba(255, 255, 255, 0.08);
+      flex: 1; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.08);
       background: linear-gradient(180deg, #182030 0%, #0e131e 100%);
-      color: #93c5fd;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      padding: 0;
+      color: #93c5fd; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;
     }
-
-    .step-btn:active { transform: scale(0.93); border-color: #38bdf8; }
     .step-btn svg { width: 16px; height: 16px; }
 
-    /* Bottom Transport Row (Mute + Play/Pause) */
-    .transport-row {
-      height: 38px;
-      display: grid;
-      grid-template-columns: 1fr 1.35fr;
-      gap: 6px;
-      flex-shrink: 0;
-    }
-
+    .transport-row { height: 38px; display: grid; grid-template-columns: 1fr 1.35fr; gap: 6px; flex-shrink: 0; }
     .trans-btn {
-      border-radius: 10px;
-      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.08);
       background: linear-gradient(180deg, #182030 0%, #0e131e 100%);
-      color: var(--text-primary);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 5px;
-      font-size: 11px;
-      font-weight: 700;
-      cursor: pointer;
-      padding: 0 6px;
+      color: var(--text-primary); display: flex; align-items: center; justify-content: center;
+      gap: 5px; font-size: 11px; font-weight: 700; cursor: pointer; padding: 0 6px;
     }
-
-    .trans-btn:active { transform: scale(0.95); }
     .trans-btn svg { width: 15px; height: 15px; flex-shrink: 0; }
-
     .trans-btn.mute-key svg { color: #f87171; }
-    .trans-btn.mute-key.active-mute {
-      background: rgba(239, 68, 68, 0.25);
-      border-color: rgba(239, 68, 68, 0.65);
-      color: #fecaca;
-    }
-
-    .trans-btn.play-key {
-      background: linear-gradient(180deg, #182030 0%, #0e131e 100%);
-      border-color: rgba(255, 255, 255, 0.12);
-      color: #cbd5e1;
-      transition: all 0.15s ease;
-    }
+    .trans-btn.mute-key.active-mute { background: rgba(239, 68, 68, 0.25); border-color: rgba(239, 68, 68, 0.65); color: #fecaca; }
+    .trans-btn.play-key { background: linear-gradient(180deg, #182030 0%, #0e131e 100%); border-color: rgba(255, 255, 255, 0.12); color: #cbd5e1; }
     .trans-btn.play-key svg { color: #38bdf8; }
-
-    .trans-btn.play-key.is-playing {
-      background: linear-gradient(180deg, rgba(16, 185, 129, 0.28) 0%, rgba(16, 185, 129, 0.14) 100%);
-      border-color: rgba(16, 185, 129, 0.65);
-      box-shadow: 0 0 14px rgba(16, 185, 129, 0.25);
-      color: #a7f3d0;
-    }
+    .trans-btn.play-key.is-playing { background: linear-gradient(180deg, rgba(16, 185, 129, 0.28) 0%, rgba(16, 185, 129, 0.14) 100%); border-color: rgba(16, 185, 129, 0.65); color: #a7f3d0; }
     .trans-btn.play-key.is-playing svg { color: #34d399; }
 
-    /* Floating Feedback Pill */
-    #toast {
-      position: fixed;
-      top: 34px;
-      left: 50%;
-      transform: translateX(-50%) translateY(-8px);
-      background: rgba(10, 15, 26, 0.96);
-      border: 1px solid rgba(56, 189, 248, 0.5);
-      color: #f1f5f9;
-      padding: 4px 14px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 600;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.14s ease, transform 0.14s ease;
-      z-index: 99;
+    /* Auth / Pairing Modal */
+    .auth-overlay {
+      position: fixed; inset: 0; z-index: 200;
+      background: rgba(3, 5, 10, 0.92); backdrop-filter: blur(12px);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .auth-overlay.open { display: flex; }
+    .auth-card {
+      width: min(380px, 100%); background: #0f1623;
+      border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 18px;
+      padding: 18px; display: flex; flex-direction: column; gap: 10px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8);
+    }
+    .auth-card h3 { margin: 0; font-size: 15px; color: #f8fafc; }
+    .auth-card p { margin: 0; font-size: 12px; color: #94a3b8; line-height: 1.4; }
+    .auth-input {
+      width: 100%; padding: 9px 12px; border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.14); background: #060911;
+      color: #f8fafc; font-family: "JetBrains Mono", Consolas, monospace; font-size: 12px;
+      user-select: text;
+    }
+    .auth-submit {
+      padding: 9px 14px; border-radius: 10px; border: none;
+      background: #0284c7; color: #fff; font-weight: 700; font-size: 12px; cursor: pointer;
     }
 
-    #toast.show {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0);
+    #toast {
+      position: fixed; top: 34px; left: 50%; transform: translateX(-50%) translateY(-8px);
+      background: rgba(10, 15, 26, 0.96); border: 1px solid rgba(56, 189, 248, 0.5);
+      color: #f1f5f9; padding: 4px 14px; border-radius: 999px; font-size: 11px; font-weight: 600;
+      opacity: 0; pointer-events: none; transition: opacity 0.14s ease, transform 0.14s ease; z-index: 99;
     }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   </style>
 </head>
 <body>
@@ -620,7 +272,7 @@
       <div class="brand-cluster">
         <span id="live-beacon" class="live-beacon"></span>
         <span class="brand-title">POCKET DECK</span>
-        <span class="brand-ver">STUDIO</span>
+        <span class="brand-ver">v3.0</span>
         <span id="awake-badge" class="brand-ver" style="display:none;color:#6ee7b7;border-color:rgba(16,185,129,0.4);background:rgba(16,185,129,0.14);">AWAKE</span>
       </div>
 
@@ -628,6 +280,9 @@
 
       <div class="telemetry-right">
         <span id="clock" class="clock-readout">--:--</span>
+        <button class="fs-btn" onclick="openAuthModal()" title="Pairing Token">
+          <i data-lucide="key-round" style="width:12px;height:12px"></i>
+        </button>
         <button class="fs-btn" onclick="toggleFullscreen()" title="Fullscreen">
           <i data-lucide="maximize-2" style="width:12px;height:12px"></i>
         </button>
@@ -635,12 +290,10 @@
     </header>
 
     <div class="workspace">
-      <!-- Left: 4x3 Tactical Keycap Grid -->
       <section class="matrix-frame" id="matrix-frame">
         <main id="grid"></main>
       </section>
 
-      <!-- Right: Dedicated Studio Audio Mixer Strip -->
       <aside class="mixer-strip">
         <div class="hw-cluster">
           <button id="btn-mic" class="hw-switch" onclick="toggleMic()">
@@ -695,9 +348,20 @@
     </div>
   </div>
 
+  <!-- Device Pairing Overlay -->
+  <div id="auth-modal" class="auth-overlay">
+    <div class="auth-card">
+      <h3>Device Pairing Required</h3>
+      <p>Scan the QR code printed in your PC terminal, or paste the token from <code>.pocket_deck_token</code> below:</p>
+      <input id="token-input" class="auth-input" type="password" placeholder="Paste pairing token..." />
+      <button class="auth-submit" onclick="savePairingToken()">Connect Device</button>
+    </div>
+  </div>
+
   <div id="toast"></div>
 
   <script>
+    const TOKEN_STORAGE_KEY = "pocket_deck_token";
     let allButtons = [];
     let gridCfg = { cols: 4, rows: 3 };
     let currentPage = 0;
@@ -705,6 +369,47 @@
     let isDraggingFader = false;
     let toastTimer = null;
     let volThrottle = null;
+
+    function bootstrapTokenFromUrl() {
+      const params = new URLSearchParams(window.location.search);
+      const urlToken = params.get("token");
+      if (urlToken) {
+        localStorage.setItem(TOKEN_STORAGE_KEY, urlToken.trim());
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+    }
+
+    function getAuthToken() {
+      return localStorage.getItem(TOKEN_STORAGE_KEY) || "";
+    }
+
+    function openAuthModal() {
+      document.getElementById("token-input").value = getAuthToken();
+      document.getElementById("auth-modal").classList.add("open");
+    }
+
+    function savePairingToken() {
+      const val = document.getElementById("token-input").value.trim();
+      if (!val) return;
+      localStorage.setItem(TOKEN_STORAGE_KEY, val);
+      document.getElementById("auth-modal").classList.remove("open");
+      window.location.reload();
+    }
+
+    async function apiFetch(url, options = {}) {
+      const token = getAuthToken();
+      const headers = {
+        ...(options.headers || {}),
+        "Authorization": `Bearer ${token}`,
+        "X-PocketDeck-Client": "1",
+      };
+      const res = await fetch(url, { ...options, headers });
+      if (res.status === 401) {
+        openAuthModal();
+        throw new Error("Unauthorized");
+      }
+      return res;
+    }
 
     function hexToRgba(hex, alpha) {
       const clean = (hex || "#38bdf8").replace("#", "");
@@ -732,9 +437,7 @@
 
     function updateClock() {
       document.getElementById("clock").textContent = new Date().toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false
+        hour: "2-digit", minute: "2-digit", hour12: false
       });
     }
 
@@ -764,9 +467,27 @@
       }
     }
 
+    function applyMediaState(med) {
+      if (!med) return;
+      const btn = document.getElementById("btn-play");
+      const label = document.getElementById("play-label");
+      const iconWrap = document.getElementById("play-icon-wrap");
+      const playing = Boolean(med.is_playing);
+
+      btn.classList.toggle("is-playing", playing);
+      label.textContent = playing ? "Pause" : "Play";
+      iconWrap.innerHTML = `<i data-lucide="${playing ? "pause" : "play"}"></i>`;
+      if (window.lucide) lucide.createIcons();
+    }
+
     function connectWebSocket() {
+      const token = getAuthToken();
+      if (!token) {
+        openAuthModal();
+        return;
+      }
       const proto = location.protocol === "https:" ? "wss" : "ws";
-      const ws = new WebSocket(`${proto}://${location.host}/ws`);
+      const ws = new WebSocket(`${proto}://${location.host}/ws?token=${encodeURIComponent(token)}`);
       const beacon = document.getElementById("live-beacon");
 
       ws.onopen = () => beacon.classList.remove("offline");
@@ -777,8 +498,12 @@
           if (msg.data?.media) applyMediaState(msg.data.media);
         }
       };
-      ws.onclose = () => {
+      ws.onclose = (ev) => {
         beacon.classList.add("offline");
+        if (ev.code === 1008) {
+          openAuthModal();
+          return;
+        }
         setTimeout(connectWebSocket, 1500);
       };
     }
@@ -790,7 +515,7 @@
         setTimeout(() => el.classList.remove("pressed"), 140);
       }
       try {
-        const res = await fetch(`/api/trigger/${id}`, { method: "POST" });
+        const res = await apiFetch(`/api/trigger/${id}`, { method: "POST" });
         if (!res.ok) throw new Error();
         const data = await res.json();
         if (data.audio) applyAudioState(data.audio);
@@ -807,8 +532,8 @@
 
     async function toggleMic() {
       if (navigator.vibrate) navigator.vibrate(30);
-      const res = await fetch("/api/audio/mic-mute", { method: "POST" });
-      if (res.ok) {
+      const res = await apiFetch("/api/audio/mic-mute", { method: "POST" }).catch(() => null);
+      if (res && res.ok) {
         const data = await res.json();
         applyAudioState(data.audio);
         showToast(data.audio.mic_muted ? "Mic Muted" : "Mic Live");
@@ -817,8 +542,8 @@
 
     async function switchOutput() {
       if (navigator.vibrate) navigator.vibrate(30);
-      const res = await fetch("/api/audio/switch-output", { method: "POST" });
-      if (res.ok) {
+      const res = await apiFetch("/api/audio/switch-output", { method: "POST" }).catch(() => null);
+      if (res && res.ok) {
         const data = await res.json();
         applyAudioState(data.audio);
         const shortName = (data.audio.output_device || "").split("(")[0].trim();
@@ -828,15 +553,13 @@
 
     function setupVerticalFader() {
       const track = document.getElementById("fader-track");
-
       const updateFromPointer = (clientY) => {
         const rect = track.getBoundingClientRect();
         const ratio = (rect.bottom - clientY) / rect.height;
         const pct = setFaderUI(ratio * 100);
-
         clearTimeout(volThrottle);
         volThrottle = setTimeout(async () => {
-          await fetch(`/api/volume/${pct}`, { method: "POST" }).catch(() => {});
+          await apiFetch(`/api/volume/${pct}`, { method: "POST" }).catch(() => {});
         }, 55);
       };
 
@@ -846,15 +569,10 @@
         if (navigator.vibrate) navigator.vibrate(15);
         updateFromPointer(e.clientY);
       });
-
       track.addEventListener("pointermove", (e) => {
-        if (!isDraggingFader) return;
-        updateFromPointer(e.clientY);
+        if (isDraggingFader) updateFromPointer(e.clientY);
       });
-
-      const endDrag = () => {
-        isDraggingFader = false;
-      };
+      const endDrag = () => { isDraggingFader = false; };
       track.addEventListener("pointerup", endDrag);
       track.addEventListener("pointercancel", endDrag);
     }
@@ -877,21 +595,12 @@
         el.style.setProperty("--accent-soft", hexToRgba(accent, 0.16));
         el.style.setProperty("--accent-border", hexToRgba(accent, 0.34));
         el.style.setProperty("--accent-glow", hexToRgba(accent, 0.25));
-
         el.innerHTML = `
           <span class="key-led"></span>
           <div class="icon-well"><i data-lucide="${b.icon || "zap"}"></i></div>
           <span class="key-label">${b.label}</span>
           <span class="key-tag">${b.sublabel || b.type || ""}</span>
         `;
-
-        el.addEventListener("pointermove", (e) => {
-          const r = el.getBoundingClientRect();
-          el.style.setProperty("--mx", `${e.clientX - r.left}px`);
-          el.style.setProperty("--my", `${e.clientY - r.top}px`);
-          el.classList.add("touch-hover");
-        });
-        el.addEventListener("pointerleave", () => el.classList.remove("touch-hover"));
         el.onclick = () => trigger(b.id, b.label, el);
         grid.appendChild(el);
       });
@@ -899,7 +608,6 @@
       document.querySelectorAll(".deck-tab").forEach((tab, idx) => {
         tab.classList.toggle("active", idx === currentPage);
       });
-
       if (window.lucide) lucide.createIcons();
     }
 
@@ -911,7 +619,6 @@
     function enableAndroidKeepAwake() {
       let lockEngaged = false;
 
-      // 1. Native Wake Lock API (works when origin is treated as secure / HTTPS)
       const requestNativeLock = async () => {
         if (!("wakeLock" in navigator)) return false;
         try {
@@ -924,7 +631,6 @@
         }
       };
 
-      // 2. Unmuted Silent Audio+Video Stream (prevents Android Chrome sleep over plain HTTP)
       const startMediaStreamLock = async () => {
         if (lockEngaged) return;
         if (await requestNativeLock()) return;
@@ -942,7 +648,6 @@
           }, 1000);
 
           const stream = canvas.captureStream(1);
-
           const AudioCtx = window.AudioContext || window.webkitAudioContext;
           if (AudioCtx) {
             const audioCtx = new AudioCtx();
@@ -969,22 +674,9 @@
           await video.play();
           lockEngaged = true;
           setAwakeBadge(true);
-        } catch {
-          // Retries automatically on next tap
-        }
+        } catch {}
       };
-      function applyMediaState(med) {
-        if (!med) return;
-        const btn = document.getElementById("btn-play");
-        const label = document.getElementById("play-label");
-        const iconWrap = document.getElementById("play-icon-wrap");
-        const playing = Boolean(med.is_playing);
 
-        btn.classList.toggle("is-playing", playing);
-        label.textContent = playing ? "Pause" : "Play";
-        iconWrap.innerHTML = `<i data-lucide="${playing ? "pause" : "play"}"></i>`;
-        if (window.lucide) lucide.createIcons();
-      }
       requestNativeLock();
       document.addEventListener("touchend", startMediaStreamLock, { passive: true });
       document.addEventListener("click", startMediaStreamLock, { passive: true });
@@ -997,16 +689,14 @@
     }
 
     async function init() {
+      bootstrapTokenFromUrl();
       updateClock();
       setInterval(updateClock, 10000);
       setupVerticalFader();
 
-      // Horizontal swipe on the keycap matrix to switch decks
       let touchStartX = 0;
       const frame = document.getElementById("matrix-frame");
-      frame.addEventListener("touchstart", (e) => {
-        touchStartX = e.changedTouches[0].screenX;
-      }, { passive: true });
+      frame.addEventListener("touchstart", (e) => { touchStartX = e.changedTouches[0].screenX; }, { passive: true });
       frame.addEventListener("touchend", (e) => {
         const diff = e.changedTouches[0].screenX - touchStartX;
         if (Math.abs(diff) > 55 && totalPages > 1) {
@@ -1014,28 +704,39 @@
         }
       }, { passive: true });
 
-      const [cfgRes, stateRes] = await Promise.all([fetch("/api/config"), fetch("/api/state")]);
-      const cfg = await cfgRes.json();
-      const st = await stateRes.json();
-      if (st.audio) applyAudioState(st.audio);
-
-      gridCfg = cfg.grid || { cols: 4, rows: 3 };
-      allButtons = cfg.buttons || [];
-      totalPages = Math.max(1, Math.ceil(allButtons.length / (gridCfg.cols * gridCfg.rows)));
-
-      const tabs = document.getElementById("deck-tabs");
-      tabs.innerHTML = "";
-      for (let i = 0; i < totalPages; i++) {
-        const tab = document.createElement("button");
-        tab.className = "deck-tab";
-        tab.textContent = `DECK 0${i + 1}`;
-        tab.onclick = () => renderPage(i);
-        tabs.appendChild(tab);
+      if (!getAuthToken()) {
+        openAuthModal();
+        if (window.lucide) lucide.createIcons();
+        return;
       }
 
-      renderPage(0);
-      connectWebSocket();
-      enableAndroidKeepAwake();
+      try {
+        const [cfgRes, stateRes] = await Promise.all([apiFetch("/api/config"), apiFetch("/api/state")]);
+        const cfg = await cfgRes.json();
+        const st = await stateRes.json();
+        if (st.audio) applyAudioState(st.audio);
+        if (st.media) applyMediaState(st.media);
+
+        gridCfg = cfg.grid || { cols: 4, rows: 3 };
+        allButtons = cfg.buttons || [];
+        totalPages = Math.max(1, Math.ceil(allButtons.length / (gridCfg.cols * gridCfg.rows)));
+
+        const tabs = document.getElementById("deck-tabs");
+        tabs.innerHTML = "";
+        for (let i = 0; i < totalPages; i++) {
+          const tab = document.createElement("button");
+          tab.className = "deck-tab";
+          tab.textContent = `DECK 0${i + 1}`;
+          tab.onclick = () => renderPage(i);
+          tabs.appendChild(tab);
+        }
+
+        renderPage(0);
+        connectWebSocket();
+        enableAndroidKeepAwake();
+      } catch {
+        if (window.lucide) lucide.createIcons();
+      }
     }
 
     init();

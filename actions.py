@@ -8,6 +8,8 @@ import webbrowser
 from pathlib import Path
 from typing import Any
 
+from models import ActionType, ButtonConfig
+
 OS_NAME = platform.system().lower()
 
 VK_MAP: dict[str, int] = {
@@ -35,7 +37,7 @@ MEDIA_VKS = {0xB0, 0xB1, 0xB2, 0xB3}
 EXTENDED_VKS = {0x5B, 0x25, 0x27} | MEDIA_VKS
 
 
-def _get_pyautogui():
+def _get_pyautogui() -> Any:
     import pyautogui
 
     pyautogui.FAILSAFE = False
@@ -44,7 +46,7 @@ def _get_pyautogui():
 
 
 def _win_native_hotkey(keys: list[str]) -> None:
-    user32 = ctypes.windll.user32
+    user32: Any = ctypes.windll.user32
     codes = [VK_MAP[k.lower()] for k in keys]
 
     for vk in codes:
@@ -62,7 +64,10 @@ def _win_native_hotkey(keys: list[str]) -> None:
         time.sleep(0.02)
 
 
-def _run_hotkey(keys: list[str]) -> None:
+def _run_hotkey(payload: Any) -> None:
+    if not isinstance(payload, list):
+        raise ValueError("Hotkey payload must be a list of key names")
+    keys = [str(k) for k in payload]
     normalized = [k.lower() for k in keys]
 
     if OS_NAME == "windows":
@@ -79,11 +84,13 @@ def _run_hotkey(keys: list[str]) -> None:
     pyautogui.hotkey(*mapped)
 
 
-def _open_url(url: str) -> None:
+def _open_url(payload: Any) -> None:
+    if not isinstance(payload, str):
+        raise ValueError("URL payload must be a string")
     if OS_NAME == "windows":
-        os.startfile(url)
+        os.startfile(payload)
         return
-    webbrowser.open(url)
+    webbrowser.open(payload)
 
 
 def _open_windows_terminal() -> None:
@@ -93,7 +100,8 @@ def _open_windows_terminal() -> None:
 
     if wt_bin:
         try:
-            subprocess.Popen([wt_bin], creationflags=subprocess.CREATE_NEW_CONSOLE)
+            creation_flags = getattr(subprocess, "CREATE_NEW_CONSOLE", 0)
+            subprocess.Popen([wt_bin], creationflags=creation_flags)
             return
         except OSError:
             pass
@@ -101,7 +109,8 @@ def _open_windows_terminal() -> None:
     for shell in ("pwsh.exe", "powershell.exe", "cmd.exe"):
         shell_bin = shutil.which(shell)
         if shell_bin:
-            subprocess.Popen([shell_bin], creationflags=subprocess.CREATE_NEW_CONSOLE)
+            creation_flags = getattr(subprocess, "CREATE_NEW_CONSOLE", 0)
+            subprocess.Popen([shell_bin], creationflags=creation_flags)
             return
 
     raise FileNotFoundError("No Windows terminal executable found")
@@ -122,9 +131,9 @@ def _resolve_windows_app(cmd: str) -> str:
     return found if found else cmd
 
 
-def _open_app(payload: dict[str, str] | str) -> None:
+def _open_app(payload: Any) -> None:
     cmd = payload.get(OS_NAME) if isinstance(payload, dict) else payload
-    if not cmd:
+    if not isinstance(cmd, str) or not cmd:
         raise ValueError(f"No app command configured for OS: {OS_NAME}")
 
     if OS_NAME == "windows":
@@ -148,15 +157,21 @@ def _lock_screen(_: Any) -> None:
         subprocess.Popen(["loginctl", "lock-session"])
 
 
-def execute_action(action_type: str, payload: Any, registry: dict[str, dict]) -> None:
+def execute_action(
+    action_type: ActionType,
+    payload: Any,
+    registry: dict[str, ButtonConfig],
+) -> None:
     if action_type == "macro":
+        if not isinstance(payload, list):
+            raise ValueError("Macro payload must be a list of button IDs")
         errors: list[str] = []
         for target_id in payload:
             target = registry.get(target_id)
-            if not target:
+            if target is None:
                 continue
             try:
-                execute_action(target["type"], target["payload"], registry)
+                execute_action(target.type, target.payload, registry)
             except Exception as exc:
                 errors.append(f"{target_id}: {exc}")
             time.sleep(0.5)
@@ -164,13 +179,13 @@ def execute_action(action_type: str, payload: Any, registry: dict[str, dict]) ->
             raise RuntimeError("; ".join(errors))
         return
 
-    handlers = {
+    handlers: dict[str, Any] = {
         "hotkey": _run_hotkey,
         "url": _open_url,
         "app": _open_app,
         "lock": _lock_screen,
     }
     handler = handlers.get(action_type)
-    if not handler:
+    if handler is None:
         raise ValueError(f"Unsupported action type: {action_type}")
     handler(payload)

@@ -12,3 +12,6 @@ build/
 .idea/
 .DS_Store
 *.vbs
+*.pyc
+.pocket_deck_token
+.mypy_cache/
