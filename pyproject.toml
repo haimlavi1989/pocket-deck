@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pocket-deck"
-version = "2.1.0"
-description = "Programmable local-network Stream Deck with Windows Core Audio console"
+version = "2.2.0"
+description = "Programmable local-network Stream Deck with Windows Core Audio & Media console"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
@@ -14,6 +14,7 @@ dependencies = [
     "pyautogui>=0.9.54",
     "pycaw>=20240210; sys_platform == 'win32'",
     "comtypes>=1.4.0; sys_platform == 'win32'",
+    "winrt-Windows.Media.Control>=2.0.0; sys_platform == 'win32'",
 ]
 
 [project.optional-dependencies]

@@ -573,11 +573,20 @@
     }
 
     .trans-btn.play-key {
-      background: linear-gradient(180deg, rgba(16, 185, 129, 0.22) 0%, rgba(16, 185, 129, 0.1) 100%);
-      border-color: rgba(16, 185, 129, 0.38);
+      background: linear-gradient(180deg, #182030 0%, #0e131e 100%);
+      border-color: rgba(255, 255, 255, 0.12);
+      color: #cbd5e1;
+      transition: all 0.15s ease;
+    }
+    .trans-btn.play-key svg { color: #38bdf8; }
+
+    .trans-btn.play-key.is-playing {
+      background: linear-gradient(180deg, rgba(16, 185, 129, 0.28) 0%, rgba(16, 185, 129, 0.14) 100%);
+      border-color: rgba(16, 185, 129, 0.65);
+      box-shadow: 0 0 14px rgba(16, 185, 129, 0.25);
       color: #a7f3d0;
     }
-    .trans-btn.play-key svg { color: #34d399; }
+    .trans-btn.play-key.is-playing svg { color: #34d399; }
 
     /* Floating Feedback Pill */
     #toast {
@@ -677,9 +686,9 @@
             <i data-lucide="volume-x"></i>
             <span>Mute</span>
           </button>
-          <button class="trans-btn play-key" onclick="trigger('media_play', 'Play / Pause', this)">
-            <i data-lucide="play"></i>
-            <span>Play</span>
+          <button id="btn-play" class="trans-btn play-key" onclick="trigger('media_play', 'Play / Pause', this)">
+            <span id="play-icon-wrap" style="display:flex;align-items:center;"><i data-lucide="play"></i></span>
+            <span id="play-label">Play</span>
           </button>
         </div>
       </aside>
@@ -763,8 +772,9 @@
       ws.onopen = () => beacon.classList.remove("offline");
       ws.onmessage = (ev) => {
         const msg = JSON.parse(ev.data);
-        if (msg.type === "state" && msg.data?.audio) {
-          applyAudioState(msg.data.audio);
+        if (msg.type === "state") {
+          if (msg.data?.audio) applyAudioState(msg.data.audio);
+          if (msg.data?.media) applyMediaState(msg.data.media);
         }
       };
       ws.onclose = () => {
@@ -784,6 +794,11 @@
         if (!res.ok) throw new Error();
         const data = await res.json();
         if (data.audio) applyAudioState(data.audio);
+        if (data.media) {
+          applyMediaState(data.media);
+          showToast(data.media.is_playing ? "▶ Playing" : "⏸ Paused");
+          return;
+        }
         showToast(`✓ ${label}`);
       } catch {
         showToast(`✕ ${label}`, true);
@@ -958,7 +973,18 @@
           // Retries automatically on next tap
         }
       };
+      function applyMediaState(med) {
+        if (!med) return;
+        const btn = document.getElementById("btn-play");
+        const label = document.getElementById("play-label");
+        const iconWrap = document.getElementById("play-icon-wrap");
+        const playing = Boolean(med.is_playing);
 
+        btn.classList.toggle("is-playing", playing);
+        label.textContent = playing ? "Pause" : "Play";
+        iconWrap.innerHTML = `<i data-lucide="${playing ? "pause" : "play"}"></i>`;
+        if (window.lucide) lucide.createIcons();
+      }
       requestNativeLock();
       document.addEventListener("touchend", startMediaStreamLock, { passive: true });
       document.addEventListener("click", startMediaStreamLock, { passive: true });

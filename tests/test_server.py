@@ -18,7 +18,7 @@ def test_get_state():
     assert res.status_code == 200
     body = res.json()
     assert "audio" in body
-    assert "clipboard" not in body
+    assert "media" in body
 
 
 def test_unknown_button_404():
@@ -43,3 +43,9 @@ def test_mic_and_output_endpoints():
     assert mic_res.status_code == 200
     out_res = client.post("/api/audio/switch-output")
     assert out_res.status_code == 200
+
+
+def test_media_play_pause_endpoint():
+    res = client.post("/api/trigger/media_play")
+    assert res.status_code == 200
+    assert "media" in res.json()

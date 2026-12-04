@@ -25,9 +25,14 @@ VK_MAP: dict[str, int] = {
     "right": 0x27,
     "oem_period": 0xBE,
     ".": 0xBE,
+    "nexttrack": 0xB0,
+    "prevtrack": 0xB1,
+    "mediastop": 0xB2,
+    "playpause": 0xB3,
 }
 
-EXTENDED_VKS = {0x5B, 0x25, 0x27}
+MEDIA_VKS = {0xB0, 0xB1, 0xB2, 0xB3}
+EXTENDED_VKS = {0x5B, 0x25, 0x27} | MEDIA_VKS
 
 
 def _get_pyautogui():
@@ -43,7 +48,7 @@ def _win_native_hotkey(keys: list[str]) -> None:
     codes = [VK_MAP[k.lower()] for k in keys]
 
     for vk in codes:
-        scan = user32.MapVirtualKeyW(vk, 0)
+        scan = 0 if vk in MEDIA_VKS else user32.MapVirtualKeyW(vk, 0)
         flags = 0x0001 if vk in EXTENDED_VKS else 0
         user32.keybd_event(vk, scan, flags, 0)
         time.sleep(0.03)
@@ -51,7 +56,7 @@ def _win_native_hotkey(keys: list[str]) -> None:
     time.sleep(0.05)
 
     for vk in reversed(codes):
-        scan = user32.MapVirtualKeyW(vk, 0)
+        scan = 0 if vk in MEDIA_VKS else user32.MapVirtualKeyW(vk, 0)
         flags = (0x0001 if vk in EXTENDED_VKS else 0) | 0x0002
         user32.keybd_event(vk, scan, flags, 0)
         time.sleep(0.02)
@@ -81,22 +86,40 @@ def _open_url(url: str) -> None:
     webbrowser.open(url)
 
 
-def _resolve_windows_app(cmd: str) -> str:
-    found = shutil.which(cmd)
-    if found:
-        return found
+def _open_windows_terminal() -> None:
+    local_app_data = Path(os.environ.get("LOCALAPPDATA", ""))
+    wt_alias = local_app_data / "Microsoft" / "WindowsApps" / "wt.exe"
+    wt_bin = shutil.which("wt") or (str(wt_alias) if wt_alias.exists() else None)
 
+    if wt_bin:
+        try:
+            subprocess.Popen([wt_bin], creationflags=subprocess.CREATE_NEW_CONSOLE)
+            return
+        except OSError:
+            pass
+
+    for shell in ("pwsh.exe", "powershell.exe", "cmd.exe"):
+        shell_bin = shutil.which(shell)
+        if shell_bin:
+            subprocess.Popen([shell_bin], creationflags=subprocess.CREATE_NEW_CONSOLE)
+            return
+
+    raise FileNotFoundError("No Windows terminal executable found")
+
+
+def _resolve_windows_app(cmd: str) -> str:
     local_app_data = Path(os.environ.get("LOCALAPPDATA", ""))
     candidates = [
-        local_app_data / "Microsoft" / "WindowsApps" / f"{cmd}.exe",
         local_app_data / "Programs" / cmd / f"{cmd.capitalize()}.exe",
         local_app_data / "Programs" / cmd.lower() / f"{cmd.capitalize()}.exe",
+        local_app_data / "Microsoft" / "WindowsApps" / f"{cmd}.exe",
     ]
     for path in candidates:
         if path.exists():
             return str(path)
 
-    return cmd
+    found = shutil.which(cmd)
+    return found if found else cmd
 
 
 def _open_app(payload: dict[str, str] | str) -> None:
@@ -105,6 +128,9 @@ def _open_app(payload: dict[str, str] | str) -> None:
         raise ValueError(f"No app command configured for OS: {OS_NAME}")
 
     if OS_NAME == "windows":
+        if cmd.lower() in {"wt", "wt.exe", "terminal"}:
+            _open_windows_terminal()
+            return
         target = _resolve_windows_app(cmd)
         os.startfile(target)
     elif OS_NAME == "darwin":

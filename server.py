@@ -11,15 +11,18 @@ from fastapi.staticfiles import StaticFiles
 
 from actions import execute_action
 from audio_manager import AudioController
+from media_manager import MediaController
 
 BASE_DIR = Path(__file__).parent
 CONFIG_PATH = BASE_DIR / "config.json"
 STATIC_DIR = BASE_DIR / "static"
 
 audio = AudioController()
+media = MediaController()
 clients: set[WebSocket] = set()
 state: dict[str, Any] = {
     "audio": {},
+    "media": {},
 }
 
 
@@ -55,20 +58,31 @@ async def broadcast_state() -> None:
         clients.discard(ws)
 
 
-async def audio_monitor_loop() -> None:
+async def system_monitor_loop() -> None:
     while True:
         await asyncio.sleep(0.6)
+        changed = False
+
         new_audio = await asyncio.to_thread(audio.get_state)
         if new_audio != state["audio"]:
             state["audio"] = new_audio
+            changed = True
+
+        new_media = await media.get_state()
+        if new_media != state["media"]:
+            state["media"] = new_media
+            changed = True
+
+        if changed:
             await broadcast_state()
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     state["audio"] = await asyncio.to_thread(audio.get_state)
+    state["media"] = await media.get_state()
     print(f"\nPocket Deck running! Open on your phone: http://{get_local_ip()}:8000\n")
-    task = asyncio.create_task(audio_monitor_loop())
+    task = asyncio.create_task(system_monitor_loop())
     try:
         yield
     finally:
@@ -77,7 +91,7 @@ async def lifespan(_: FastAPI):
             await task
 
 
-app = FastAPI(title="Pocket Deck", version="2.1.0", lifespan=lifespan)
+app = FastAPI(title="Pocket Deck", version="2.2.0", lifespan=lifespan)
 
 if STATIC_DIR.exists():
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
@@ -94,8 +108,9 @@ def get_config():
 
 
 @app.get("/api/state")
-def get_state():
-    state["audio"] = audio.get_state()
+async def get_state():
+    state["audio"] = await asyncio.to_thread(audio.get_state)
+    state["media"] = await media.get_state()
     return state
 
 
@@ -125,6 +140,18 @@ async def trigger_button(button_id: str):
         state["audio"] = await asyncio.to_thread(audio.step_volume, 5)
         await broadcast_state()
         return {"status": "ok", "triggered": button_id, "audio": state["audio"]}
+    if button_id == "media_play":
+        state["media"] = await media.toggle_play_pause()
+        await broadcast_state()
+        return {"status": "ok", "triggered": button_id, "media": state["media"]}
+    if button_id == "media_next":
+        state["media"] = await media.next_track()
+        await broadcast_state()
+        return {"status": "ok", "triggered": button_id, "media": state["media"]}
+    if button_id == "media_prev":
+        state["media"] = await media.prev_track()
+        await broadcast_state()
+        return {"status": "ok", "triggered": button_id, "media": state["media"]}
 
     config = load_config()
     registry = build_registry(config)
