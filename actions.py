@@ -60,7 +60,7 @@ def _get_pyautogui() -> Any:
 
 
 def _win_native_hotkey(keys: list[str]) -> None:
-    user32: Any = getattr(ctypes, "windll").user32
+    user32: Any = ctypes.windll.user32
     codes = [VK_MAP[k.lower()] for k in keys]
 
     for vk in codes:
@@ -86,7 +86,7 @@ def _run_hotkey(payload: Any) -> None:
 
     if OS_NAME == "windows":
         if set(normalized) == {"win", "shift", "s"}:
-            getattr(os, "startfile")("ms-screenclip:")
+            os.startfile("ms-screenclip:")
             return
 
         if all(k in VK_MAP for k in normalized):
@@ -102,7 +102,7 @@ def _open_url(payload: Any) -> None:
     if not isinstance(payload, str):
         raise ValueError("URL payload must be a string")
     if OS_NAME == "windows":
-        getattr(os, "startfile")(payload)
+        os.startfile(payload)
         return
     webbrowser.open(payload)
 
@@ -155,7 +155,7 @@ def _open_app(payload: Any) -> None:
             _open_windows_terminal()
             return
         target = _resolve_windows_app(cmd)
-        getattr(os, "startfile")(target)
+        os.startfile(target)
     elif OS_NAME == "darwin":
         subprocess.Popen(["open", "-a", cmd])
     else:
@@ -164,7 +164,7 @@ def _open_app(payload: Any) -> None:
 
 def _lock_screen(_: Any) -> None:
     if OS_NAME == "windows":
-        getattr(ctypes, "windll").user32.LockWorkStation()
+        ctypes.windll.user32.LockWorkStation()
     elif OS_NAME == "darwin":
         subprocess.Popen(["pmset", "displaysleepnow"])
     else:

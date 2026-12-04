@@ -26,7 +26,7 @@ class SystemContextMonitor:
             return {"process": "", "title": ""}
 
         try:
-            user32: Any = getattr(ctypes, "windll").user32
+            user32: Any = ctypes.windll.user32
             hwnd: int = int(user32.GetForegroundWindow())
             if not hwnd:
                 return {"process": "", "title": ""}
