@@ -1,5 +1,5 @@
 {
-  "grid": { "cols": 4, "rows": 3 },
+  "grid": { "cols": 4, "rows": 2 },
   "audio_bar": [
     { "id": "vol_mute", "label": "Mute", "icon": "volume-x", "type": "hotkey", "payload": ["volumemute"] },
     { "id": "vol_down", "label": "Vol -", "icon": "volume-1", "type": "hotkey", "payload": ["volumedown"] },
@@ -10,23 +10,19 @@
     { "id": "open_gemini", "label": "Gemini", "sublabel": "AI CHAT", "icon": "sparkles", "color": "#3b82f6", "type": "url", "payload": "https://gemini.google.com" },
     { "id": "voice_type", "label": "Voice Type", "sublabel": "WIN + H", "icon": "mic", "color": "#ef4444", "type": "hotkey", "payload": ["win", "h"] },
     { "id": "screenshot", "label": "Screenshot", "sublabel": "SNIP", "icon": "scissors", "color": "#f59e0b", "type": "hotkey", "payload": ["win", "shift", "s"] },
-    { "id": "prompt_review", "label": "Code Review", "sublabel": "PROMPT", "icon": "file-code", "color": "#8b5cf6", "type": "snippet", "payload": "Review the following code for bugs, edge cases, and performance bottlenecks. Be concise:\n\n" },
-    { "id": "open_ide", "label": "Cursor IDE", "sublabel": "APP", "icon": "code-2", "color": "#10b981", "type": "app", "payload": { "windows": "cursor", "darwin": "Cursor", "linux": "cursor" } },
+    { "id": "open_ide", "label": "Cursor IDE", "sublabel": "EDITOR", "icon": "code-2", "color": "#10b981", "type": "app", "payload": { "windows": "cursor", "darwin": "Cursor", "linux": "cursor" } },
     { "id": "open_terminal", "label": "Terminal", "sublabel": "SHELL", "icon": "terminal", "color": "#64748b", "type": "app", "payload": { "windows": "wt", "darwin": "Terminal", "linux": "x-terminal-emulator" } },
-    { "id": "open_github", "label": "GitHub", "sublabel": "REPO", "icon": "github", "color": "#94a3b8", "type": "url", "payload": "https://github.com" },
     { "id": "open_notebooklm", "label": "NotebookLM", "sublabel": "RESEARCH", "icon": "book-open", "color": "#06b6d4", "type": "url", "payload": "https://notebooklm.google.com" },
     { "id": "work_mode", "label": "Work Mode", "sublabel": "MACRO", "icon": "rocket", "color": "#6366f1", "type": "macro", "payload": ["open_ide", "open_terminal", "open_gemini"] },
-    { "id": "prompt_summarize", "label": "Summarize", "sublabel": "PROMPT", "icon": "align-left", "color": "#ec4899", "type": "snippet", "payload": "Summarize the key points in 3 concise bullets and 1 actionable takeaway:\n\n" },
-    { "id": "minimize_all", "label": "Desktop", "sublabel": "WIN + D", "icon": "monitor", "color": "#14b8a6", "type": "hotkey", "payload": ["win", "d"] },
     { "id": "lock_pc", "label": "Lock PC", "sublabel": "SYSTEM", "icon": "lock", "color": "#dc2626", "type": "lock", "payload": null },
 
-    { "id": "prompt_translate", "label": "Translate EN", "sublabel": "PROMPT", "icon": "languages", "color": "#38bdf8", "type": "snippet", "payload": "Translate the following text into natural, professional English:\n\n" },
-    { "id": "prompt_fix_grammar", "label": "Polish Text", "sublabel": "PROMPT", "icon": "wand-2", "color": "#a855f7", "type": "snippet", "payload": "Rewrite the following message to be clear, concise, and professional:\n\n" },
+    { "id": "open_github", "label": "GitHub", "sublabel": "REPO", "icon": "github", "color": "#94a3b8", "type": "url", "payload": "https://github.com" },
+    { "id": "clipboard_history", "label": "Clipboard", "sublabel": "WIN + V", "icon": "clipboard-list", "color": "#06b6d4", "type": "hotkey", "payload": ["win", "v"] },
     { "id": "media_prev", "label": "Prev Track", "sublabel": "MEDIA", "icon": "skip-back", "color": "#10b981", "type": "hotkey", "payload": ["prevtrack"] },
     { "id": "media_next", "label": "Next Track", "sublabel": "MEDIA", "icon": "skip-forward", "color": "#10b981", "type": "hotkey", "payload": ["nexttrack"] },
     { "id": "task_manager", "label": "Task Mgr", "sublabel": "SYSTEM", "icon": "activity", "color": "#f97316", "type": "hotkey", "payload": ["ctrl", "shift", "esc"] },
+    { "id": "minimize_all", "label": "Desktop", "sublabel": "WIN + D", "icon": "monitor", "color": "#14b8a6", "type": "hotkey", "payload": ["win", "d"] },
     { "id": "emoji_picker", "label": "Emoji", "sublabel": "WIN + .", "icon": "smile", "color": "#eab308", "type": "hotkey", "payload": ["win", "."] },
-    { "id": "clipboard_history", "label": "Clipboard", "sublabel": "WIN + V", "icon": "clipboard-list", "color": "#06b6d4", "type": "hotkey", "payload": ["win", "v"] },
     { "id": "win_settings", "label": "Sound Mixer", "sublabel": "AUDIO", "icon": "sliders", "color": "#6366f1", "type": "url", "payload": "ms-settings:apps-volume" }
   ]
 }
