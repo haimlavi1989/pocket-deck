@@ -74,11 +74,20 @@ def _mock_hardware_backends() -> Iterator[None]:
     mock_monitor.get_telemetry.return_value = {"cpu_percent": 18, "ram_percent": 44}
     mock_monitor.get_foreground_app.return_value = {"process": "", "title": ""}
 
+    mock_language = MagicMock()
+    mock_language.get_state.return_value = {"current": "EN", "layouts": ["EN", "HE"]}
+    mock_language.cycle_language.return_value = {"current": "HE", "layouts": ["EN", "HE"]}
+    mock_language.set_language.side_effect = lambda code: {
+        "current": code.upper(),
+        "layouts": ["EN", "HE"],
+    }
+
     with pytest.MonkeyPatch.context() as mp:
         mp.setenv("POCKET_DECK_TOKEN", TEST_TOKEN)
         mp.setattr(server, "audio", mock_audio)
         mp.setattr(server, "media", mock_media)
         mp.setattr(server, "monitor", mock_monitor)
+        mp.setattr(server, "language", mock_language)
         yield
 
 
@@ -213,3 +222,7 @@ def test_pydantic_rejects_invalid_color_and_cyclic_macros() -> None:
                 ]
             }
         )
+def test_language_cycle_endpoint(client: TestClient) -> None:
+    res = client.post("/api/language/cycle", headers=AUTH_HEADERS)
+    assert res.status_code == 200
+    assert res.json()["language"]["current"] == "HE"        

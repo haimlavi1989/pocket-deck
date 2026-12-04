@@ -36,6 +36,7 @@
     "cursor": {
       "label": "CURSOR",
       "match_processes": ["cursor.exe", "code.exe"],
+      "preferred_language": "en",
       "match_titles": [],
       "buttons": [
         { "id": "ide_palette", "label": "Cmd Palette", "sublabel": "CTRL+SHIFT+P", "icon": "command", "color": "#10b981", "type": "hotkey", "payload": ["ctrl", "shift", "p"] },
@@ -78,6 +79,7 @@
     "terminal": {
       "label": "TERMINAL",
       "match_processes": ["windowsterminal.exe", "pwsh.exe", "powershell.exe", "cmd.exe"],
+      "preferred_language": "en",
       "match_titles": [],
       "buttons": [
         { "id": "term_new_tab", "label": "New Tab", "sublabel": "CTRL+SHIFT+T", "icon": "plus-square", "color": "#10b981", "type": "hotkey", "payload": ["ctrl", "shift", "t"] },

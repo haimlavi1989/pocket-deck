@@ -2,7 +2,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-ActionType = Literal["hotkey", "url", "app", "lock", "macro"]
+ActionType = Literal["hotkey", "url", "app", "lock", "macro", "language"]
 
 
 class GridConfig(BaseModel):
@@ -27,6 +27,14 @@ class ButtonConfig(BaseModel):
             raise ValueError(f"Button '{self.id}' of type 'url' requires a non-empty string")
         if self.type == "app" and not isinstance(self.payload, (str, dict)):
             raise ValueError(f"Button '{self.id}' of type 'app' requires a string or OS map")
+        if (
+            self.type == "language"
+            and self.payload is not None
+            and not isinstance(self.payload, str)
+        ):
+            raise ValueError(
+                f"Button '{self.id}' of type 'language' requires null or a language code"
+            )
         return self
 
 
@@ -34,6 +42,7 @@ class ProfileConfig(BaseModel):
     label: str = Field(min_length=1, max_length=24)
     match_processes: list[str] = Field(default_factory=list)
     match_titles: list[str] = Field(default_factory=list)
+    preferred_language: str | None = Field(default=None, pattern=r"^[a-zA-Z]{2}$")
     buttons: list[ButtonConfig] = Field(default_factory=list)
 
 
@@ -99,3 +108,4 @@ class ExecutionResult(BaseModel):
     triggered: str
     audio: dict[str, Any] | None = None
     media: dict[str, Any] | None = None
+    language: dict[str, Any] | None = None

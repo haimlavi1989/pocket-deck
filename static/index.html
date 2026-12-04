@@ -210,20 +210,24 @@
       padding: 9px; display: flex; flex-direction: column; gap: 7px; min-height: 0; min-width: 0;
     }
 
-    .hw-cluster { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+    .hw-cluster { display: flex; flex-direction: column; gap: 5px; flex-shrink: 0; }
     .hw-switch {
-      height: 36px; border-radius: 11px; border: 1px solid rgba(255, 255, 255, 0.09);
+      height: 31px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.09);
       background: linear-gradient(180deg, #182030 0%, #0e131e 100%);
       color: var(--text-primary); padding: 0 9px;
       display: flex; align-items: center; justify-content: space-between; gap: 6px; cursor: pointer;
     }
+    .hw-switch:active { transform: scale(0.96); }
     .hw-switch-left { display: flex; align-items: center; gap: 7px; min-width: 0; }
-    .hw-switch-left svg { width: 15px; height: 15px; color: #38bdf8; flex-shrink: 0; }
+    .hw-switch-left svg { width: 14px; height: 14px; color: #38bdf8; flex-shrink: 0; }
     .hw-name { font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .hw-badge { font-family: "JetBrains Mono", Consolas, monospace; font-size: 9px; font-weight: 800; padding: 2px 6px; border-radius: 5px; background: rgba(16, 185, 129, 0.18); color: #6ee7b7; }
     .hw-switch.mic-muted { background: linear-gradient(180deg, rgba(239, 68, 68, 0.26) 0%, rgba(127, 29, 29, 0.32) 100%); border-color: rgba(239, 68, 68, 0.65); }
     .hw-switch.mic-muted svg { color: #f87171; }
     .hw-switch.mic-muted .hw-badge { background: rgba(239, 68, 68, 0.35); color: #fecaca; }
+    .hw-switch.lang-alt { border-color: rgba(245, 158, 11, 0.55); background: linear-gradient(180deg, rgba(245, 158, 11, 0.16) 0%, #0e131e 100%); }
+    .hw-switch.lang-alt svg { color: #fbbf24; }
+    .hw-switch.lang-alt .hw-badge { background: rgba(245, 158, 11, 0.28); color: #fde68a; }
 
     .fader-box { flex: 1; display: flex; gap: 7px; min-height: 0; }
     .fader-track {
@@ -357,6 +361,17 @@
             </div>
             <span class="hw-badge" style="background:rgba(56,189,248,0.16);color:#7dd3fc;">OUT</span>
           </button>
+
+          <div class="hw-cluster">
+            <button id="btn-lang" class="hw-switch" onclick="cycleLanguage()" title="Switch Keyboard Layout">
+              <div class="hw-switch-left">
+                <i data-lucide="languages"></i>
+                <span class="hw-name">Keyboard</span>
+              </div>
+              <span id="lang-badge" class="hw-badge" style="background:rgba(167,139,250,0.2);color:#ddd6fe;">EN</span>
+            </button>
+          </div>
+
         </div>
 
         <div class="fader-box">
@@ -598,6 +613,7 @@
           if (msg.data.media) applyMediaState(msg.data.media);
           if (msg.data.telemetry) applyTelemetryState(msg.data.telemetry);
           if (msg.data.context) applyContextState(msg.data.context);
+          if (msg.data.language) applyLanguageState(msg.data.language);
         }
       };
       ws.onclose = (ev) => {
@@ -834,6 +850,7 @@
         if (st.audio) applyAudioState(st.audio);
         if (st.media) applyMediaState(st.media);
         if (st.telemetry) applyTelemetryState(st.telemetry);
+        if (st.language) applyLanguageState(st.language);
 
         applyContextState(st.context || { active_profile: "default", mode: "auto" });
         if (!currentProfileId) {
@@ -849,7 +866,24 @@
         if (window.lucide) lucide.createIcons();
       }
     }
+    function applyLanguageState(lang) {
+      if (!lang || !lang.current) return;
+      const code = String(lang.current).toUpperCase();
+      const btn = document.getElementById("btn-lang");
+      const badge = document.getElementById("lang-badge");
+      badge.textContent = code;
+      btn.classList.toggle("lang-alt", code !== "EN");
+    }
 
+    async function cycleLanguage() {
+      if (navigator.vibrate) navigator.vibrate(25);
+      const res = await apiFetch("/api/language/cycle", { method: "POST" }).catch(() => null);
+      if (res && res.ok) {
+        const data = await res.json();
+        applyLanguageState(data.language);
+        showToast(`⌨ ${data.language.current}`);
+      }
+    }
     init();
   </script>
 </body>

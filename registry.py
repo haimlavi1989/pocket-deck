@@ -2,6 +2,7 @@ import asyncio
 from collections.abc import Awaitable, Callable
 
 from actions import execute_action
+from language_manager import LanguageController
 from models import ButtonConfig, DeckConfig, ExecutionResult
 
 BuiltinHandler = Callable[[], Awaitable[ExecutionResult]]
@@ -10,8 +11,9 @@ BuiltinHandler = Callable[[], Awaitable[ExecutionResult]]
 class CommandRegistry:
     """Dispatches built-in hardware commands and config-backed button actions."""
 
-    def __init__(self) -> None:
+    def __init__(self, language_ctrl: LanguageController | None = None) -> None:
         self._builtins: dict[str, BuiltinHandler] = {}
+        self._language = language_ctrl
 
     def register(self, command_id: str) -> Callable[[BuiltinHandler], BuiltinHandler]:
         def decorator(func: BuiltinHandler) -> BuiltinHandler:
@@ -28,6 +30,13 @@ class CommandRegistry:
         btn = buttons.get(button_id)
         if btn is None:
             raise KeyError(f"Unknown button_id: {button_id}")
+
+        if btn.type == "language" and self._language is not None:
+            if isinstance(btn.payload, str) and btn.payload.lower() not in {"", "next", "cycle"}:
+                lang_state = await asyncio.to_thread(self._language.set_language, btn.payload)
+            else:
+                lang_state = await asyncio.to_thread(self._language.cycle_language)
+            return ExecutionResult(triggered=button_id, language=lang_state)
 
         await asyncio.to_thread(execute_action, btn.type, btn.payload, buttons)
         return ExecutionResult(triggered=button_id)
