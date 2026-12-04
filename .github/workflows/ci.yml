@@ -38,4 +38,4 @@ jobs:
         run: mypy .
 
       - name: Run Test Suite
-        run: pytest -v
+        run: pytest -vv --tb=short
