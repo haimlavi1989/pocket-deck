@@ -1,8 +1,11 @@
+import logging
+import os
 import sys
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
+from fastapi import HTTPException, Request
 from pydantic import ValidationError
 
 import actions
@@ -170,3 +173,63 @@ def test_macro_executes_targets_and_aggregates_errors(
 
     assert mock_open_url.call_count == 2
     assert mock_sleep.call_count == 2
+
+
+def test_token_enforces_min_length_and_permissions(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("POCKET_DECK_TOKEN", "too-short")
+    with pytest.raises(ValueError, match="at least 24"):
+        security.get_or_create_token()
+
+    monkeypatch.delenv("POCKET_DECK_TOKEN", raising=False)
+    token_file = tmp_path / ".pocket_deck_token"
+    token_file.write_text("weak-token", encoding="utf-8")
+    monkeypatch.setattr(security, "TOKEN_FILE", token_file)
+
+    regenerated = security.get_or_create_token()
+    assert len(regenerated) >= security.MIN_TOKEN_LENGTH
+    assert token_file.read_text(encoding="utf-8").strip() == regenerated
+    if os.name != "nt":
+        assert (token_file.stat().st_mode & 0o777) == 0o600
+
+
+def test_failed_auth_and_csrf_attempts_logged_without_token_leak(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    valid_token = "s" * 32
+    bad_token = "b" * 32
+    monkeypatch.setenv("POCKET_DECK_TOKEN", valid_token)
+    req = Request({"type": "http", "client": ("192.168.1.50", 12345)})
+
+    with caplog.at_level(logging.WARNING, logger="security"):
+        with pytest.raises(HTTPException) as auth_exc:
+            security.require_auth(req, f"Bearer {bad_token}")
+        assert auth_exc.value.status_code == 401
+
+        with pytest.raises(HTTPException) as csrf_exc:
+            security.require_csrf_and_auth(req, f"Bearer {valid_token}", None)
+        assert csrf_exc.value.status_code == 403
+
+    assert "192.168.1.50" in caplog.text
+    assert "invalid authentication token" in caplog.text
+    assert "anti-CSRF" in caplog.text
+    assert valid_token not in caplog.text
+    assert bad_token not in caplog.text
+
+
+def test_verify_token_handles_non_ascii_without_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("POCKET_DECK_TOKEN", "a" * 32)
+    assert security.verify_token("é" * 32) is False
+    assert security.verify_token("א" * 32) is False
+
+
+def test_print_pairing_banner_validates_token_when_stdout_is_none(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("POCKET_DECK_TOKEN", "too-short")
+    monkeypatch.setattr(sys, "stdout", None)
+    with pytest.raises(ValueError, match="at least 24"):
+        security.print_pairing_banner("127.0.0.1")
