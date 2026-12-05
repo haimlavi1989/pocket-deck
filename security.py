@@ -5,7 +5,7 @@ import secrets
 import sys
 from pathlib import Path
 
-from fastapi import Header, HTTPException, WebSocket, status
+from fastapi import Header, HTTPException, Request, WebSocket, status
 
 logger = logging.getLogger(__name__)
 
@@ -57,19 +57,29 @@ def verify_token(candidate: str) -> bool:
     expected = get_or_create_token()
     if len(candidate) < MIN_TOKEN_LENGTH:
         return False
-    return hmac.compare_digest(candidate, expected)
+    return hmac.compare_digest(candidate.encode("utf-8"), expected.encode("utf-8"))
 
 
-def require_auth(authorization: str | None = Header(default=None)) -> None:
+def require_auth(
+    request: Request,
+    authorization: str | None = Header(default=None),
+) -> None:
+    client_host = request.client.host if request.client else "unknown"
     if not authorization or not authorization.startswith("Bearer "):
-        logger.warning("Rejected HTTP request: missing or malformed Authorization header")
+        logger.warning(
+            "Rejected HTTP request from %s: missing or malformed Authorization header",
+            client_host,
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Missing or invalid Bearer token",
         )
     token = authorization.removeprefix("Bearer ").strip()
     if not verify_token(token):
-        logger.warning("Rejected HTTP request: invalid authentication token")
+        logger.warning(
+            "Rejected HTTP request from %s: invalid authentication token",
+            client_host,
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid authentication token",
@@ -77,12 +87,17 @@ def require_auth(authorization: str | None = Header(default=None)) -> None:
 
 
 def require_csrf_and_auth(
+    request: Request,
     authorization: str | None = Header(default=None),
     x_pocketdeck_client: str | None = Header(default=None),
 ) -> None:
-    require_auth(authorization)
+    require_auth(request, authorization)
     if x_pocketdeck_client != CUSTOM_CLIENT_HEADER:
-        logger.warning("Rejected mutating request: missing or invalid anti-CSRF header")
+        client_host = request.client.host if request.client else "unknown"
+        logger.warning(
+            "Rejected mutating request from %s: missing or invalid anti-CSRF header",
+            client_host,
+        )
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Missing required anti-CSRF client header",
@@ -116,9 +131,9 @@ def detect_listen_port(default: int = 8000) -> int:
 
 
 def print_pairing_banner(local_ip: str, port: int = 8000, version: str = "3.2.0") -> None:
+    token = get_or_create_token()
     if sys.stdout is None:
         return
-    token = get_or_create_token()
     pairing_url = f"http://{local_ip}:{port}/?token={token}"
     print("\n============================================================")
     print(f"  POCKET DECK v{version} — LOCAL STUDIO CONSOLE")

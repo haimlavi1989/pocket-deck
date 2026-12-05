@@ -1,5 +1,6 @@
 import asyncio
 import json
+import sys
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -292,3 +293,24 @@ def test_trigger_unexpected_error_hides_internal_details(_: MagicMock, client: T
     assert res.status_code == 500
     assert res.json()["detail"] == "Internal action execution error"
     assert "sensitive-internal-detail" not in res.text
+
+
+def test_non_ascii_http_and_websocket_tokens_rejected_cleanly(client: TestClient) -> None:
+    latin1_bearer = f"Bearer {'é' * 32}".encode("latin-1")
+    res = client.get("/api/state", headers={b"authorization": latin1_bearer})
+    assert res.status_code == 401
+
+    with pytest.raises(WebSocketDisconnect) as exc_info:
+        with client.websocket_connect(f"/ws?token={'א' * 32}") as ws:
+            ws.receive_text()
+    assert exc_info.value.code == 1008
+
+
+def test_lifespan_fails_fast_on_short_env_token_even_without_stdout(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("POCKET_DECK_TOKEN", "too-short")
+    monkeypatch.setattr(sys, "stdout", None)
+    with pytest.raises(ValueError, match="at least 24"):
+        with TestClient(server.app):
+            pass

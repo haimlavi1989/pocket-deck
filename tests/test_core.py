@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 from pydantic import ValidationError
 
 import actions
@@ -200,17 +200,36 @@ def test_failed_auth_and_csrf_attempts_logged_without_token_leak(
     valid_token = "s" * 32
     bad_token = "b" * 32
     monkeypatch.setenv("POCKET_DECK_TOKEN", valid_token)
+    req = Request({"type": "http", "client": ("192.168.1.50", 12345)})
 
     with caplog.at_level(logging.WARNING, logger="security"):
         with pytest.raises(HTTPException) as auth_exc:
-            security.require_auth(f"Bearer {bad_token}")
+            security.require_auth(req, f"Bearer {bad_token}")
         assert auth_exc.value.status_code == 401
 
         with pytest.raises(HTTPException) as csrf_exc:
-            security.require_csrf_and_auth(f"Bearer {valid_token}", None)
+            security.require_csrf_and_auth(req, f"Bearer {valid_token}", None)
         assert csrf_exc.value.status_code == 403
 
+    assert "192.168.1.50" in caplog.text
     assert "invalid authentication token" in caplog.text
     assert "anti-CSRF" in caplog.text
     assert valid_token not in caplog.text
     assert bad_token not in caplog.text
+
+
+def test_verify_token_handles_non_ascii_without_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("POCKET_DECK_TOKEN", "a" * 32)
+    assert security.verify_token("é" * 32) is False
+    assert security.verify_token("א" * 32) is False
+
+
+def test_print_pairing_banner_validates_token_when_stdout_is_none(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("POCKET_DECK_TOKEN", "too-short")
+    monkeypatch.setattr(sys, "stdout", None)
+    with pytest.raises(ValueError, match="at least 24"):
+        security.print_pairing_banner("127.0.0.1")
