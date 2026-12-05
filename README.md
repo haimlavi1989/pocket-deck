@@ -27,11 +27,11 @@ Pocket Deck pairs a mobile-first web/PWA interface (`src/pocket_deck/static/inde
 flowchart LR
     CLI["CLI Entry Point<br/>pocket_deck/cli.py"]
     UI["Mobile / Tablet PWA<br/>pocket_deck/static/index.html + local Lucide"]
-    API["FastAPI Server<br/>pocket_deck/server.py + security.py"]
+    API["FastAPI App Factory<br/>create_app() + TokenManager"]
     CFG["Config & User Paths<br/>pocket_deck/models.py + paths.py"]
     REG["CommandRegistry<br/>pocket_deck/registry.py"]
     ACT["Action Executor<br/>pocket_deck/actions.py"]
-    SYS["System Controllers<br/>audio / media / language / monitor"]
+    SYS["Platform Backends<br/>Protocol + Windows* / Null*"]
 
     CLI --> API
     UI <-->|"REST + WebSocket (LAN)"| API
@@ -43,17 +43,14 @@ flowchart LR
 
 ### Package Layout (`src/pocket_deck/`)
 
-- `cli.py` — `pocket-deck` CLI entry point (`--host`, `--port`, `--config`, `--token-file`).
-- `server.py` — FastAPI routes, parallel WebSocket state broadcaster with per-client timeout, mtime-cached config loader, and background monitor loop.
-- `security.py` — Pairing token persistence, `hmac.compare_digest` verification on UTF-8 bytes, anti-CSRF header guard, and bind-host-aware QR banner.
-- `paths.py` — Persistent per-user runtime paths (`%APPDATA%\pocket-deck` for config and `%LOCALAPPDATA%\pocket-deck` for the machine-local token on Windows, `$XDG_CONFIG_HOME/pocket-deck` or `~/.config/pocket-deck` on Linux/macOS) with CLI/env overrides.
+- `cli.py` — `pocket-deck` CLI entry point (`--host`, `--port`, `--config`, `--token-file`, `--log-level`, and `init-config`) and logging setup.
+- `server.py` — `create_app()` factory and `AppRuntime` container with injected backends, parallel WebSocket state broadcasting, mtime-cached config reloading, and background monitor loop.
+- `security.py` — `TokenManager` for pairing token persistence, `hmac.compare_digest` verification on UTF-8 bytes, anti-CSRF header guard, and bind-host-aware QR banner.
+- `paths.py` — Persistent per-user runtime paths (`%APPDATA%\pocket-deck` for config and `%LOCALAPPDATA%\pocket-deck` for the machine-local token on Windows, `$XDG_CONFIG_HOME/pocket-deck` or `~/.config/pocket-deck` on Linux/macOS).
 - `models.py` — Pydantic v2 schemas, URL scheme allowlisting (`http`, `https`, `ms-settings`), profile matching, and cyclic macro validation.
 - `registry.py` — `CommandRegistry` routing built-in hardware commands and config-defined button actions.
 - `actions.py` — OS-level execution for `hotkey`, `url`, `app`, `lock`, and `macro` actions.
-- `audio_manager.py` — Windows Core Audio (`pycaw`) controller with scoped COM initialization.
-- `media_manager.py` — Windows SMTC (`winrt`) session reader and transport controls.
-- `language_manager.py` — Generic 64-bit HKL keyboard layout inspector and switcher.
-- `context_monitor.py` — Foreground process detection and `psutil` system telemetry.
+- `backends/` — Platform abstraction (`protocols.py`) with `Windows*` implementations (`windows.py`: `pycaw`, WinRT SMTC, 64-bit HKL, `GetForegroundWindow`) and honest `Null*` implementations (`null.py`) for non-Windows hosts.
 - `default_config.json` & `static/` — Packaged fallback configuration and offline PWA assets loaded via `importlib.resources`.
 
 ## Quick Start
@@ -107,7 +104,7 @@ By default, Pocket Deck looks for user runtime files in a persistent per-user di
 If no user `config.json` exists yet, the server falls back to the bundled `default_config.json`. To create a customizable copy in your user config directory:
 
 ```bash
-python -c "from importlib.resources import files; from pocket_deck.paths import resolve_config_path; p = resolve_config_path(); p.parent.mkdir(parents=True, exist_ok=True); p.write_text(files('pocket_deck').joinpath('default_config.json').read_text(encoding='utf-8'), encoding='utf-8'); print('Wrote', p)"
+pocket-deck init-config
 ```
 
 Or point directly to any file with `pocket-deck --config path/to/config.json`. Changes to `config.json` are hot-reloaded based on file `mtime`; if a save leaves invalid JSON on disk, the server logs a warning and keeps serving the last valid configuration.

@@ -1,13 +1,15 @@
+import json
 import logging
 import os
-import sys
 from importlib.resources import files
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 
-from pocket_deck import __version__, cli, paths, security, server
+from pocket_deck import __version__, cli, paths, security
+from pocket_deck.backends import build_default_backends
+from pocket_deck.server import APP_VERSION, AppRuntime, create_app
 
 
 def test_package_resources_exist() -> None:
@@ -18,19 +20,20 @@ def test_package_resources_exist() -> None:
 
 
 def test_single_source_version_matches_server() -> None:
-    assert server.APP_VERSION == __version__
+    assert APP_VERSION == __version__
     assert __version__ != "0.0.0+unknown"
 
 
-def test_load_config_falls_back_to_packaged_default(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    missing = tmp_path / "does_not_exist.json"
-    monkeypatch.setattr(server, "CONFIG_PATH", missing)
-    monkeypatch.setattr(server, "_config_cache", None)
-    monkeypatch.setattr(server, "_default_config_cache", None)
-
-    cfg = server.load_config()
+def test_load_config_falls_back_to_packaged_default(tmp_path: Path) -> None:
+    app = create_app(
+        config_path=tmp_path / "does_not_exist.json",
+        token_file=tmp_path / ".pocket_deck_token",
+        backends=build_default_backends("linux"),
+        enable_monitor_loop=False,
+        print_banner=False,
+    )
+    runtime: AppRuntime = app.state.runtime
+    cfg = runtime.load_config()
     assert len(cfg.buttons) > 0
 
 
@@ -75,30 +78,29 @@ def test_user_paths_respect_env_overrides(tmp_path: Path, monkeypatch: pytest.Mo
     assert paths.resolve_token_file() == custom_tok
 
 
-def test_pairing_host_matches_bind_host_and_cli_detection(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_pairing_host_matches_bind_host() -> None:
     assert security.resolve_pairing_host("127.0.0.1", "192.168.1.50") == "127.0.0.1"
     assert security.resolve_pairing_host("0.0.0.0", "192.168.1.50") == "192.168.1.50"
     assert security.resolve_pairing_host("::", "192.168.1.50") == "192.168.1.50"
     assert security.resolve_pairing_host("::1", "192.168.1.50") == "[::1]"
 
-    monkeypatch.delenv("POCKET_DECK_HOST", raising=False)
-    monkeypatch.setattr(sys, "argv", ["pocket-deck", "--host", "127.0.0.1"])
-    assert security.detect_listen_host() == "127.0.0.1"
 
-    monkeypatch.setenv("POCKET_DECK_HOST", "192.168.1.25")
-    assert security.detect_listen_host() == "192.168.1.25"
+def test_cli_main_passes_args_directly_to_create_app_without_env_bridge(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for var in (
+        "POCKET_DECK_HOST",
+        "POCKET_DECK_PORT",
+        "POCKET_DECK_CONFIG",
+        "POCKET_DECK_TOKEN_FILE",
+    ):
+        monkeypatch.delenv(var, raising=False)
 
-
-def test_cli_parser_and_main_wiring(monkeypatch: pytest.MonkeyPatch) -> None:
-    parser = cli.build_parser()
-    defaults = parser.parse_args([])
-    assert defaults.host == "0.0.0.0"
-    assert defaults.port == 8000
-    assert defaults.config is None
-
-    with patch("pocket_deck.cli.uvicorn.run") as mock_run:
+    fake_app = MagicMock()
+    with (
+        patch("pocket_deck.cli.create_app", return_value=fake_app) as mock_create,
+        patch("pocket_deck.cli.uvicorn.run") as mock_run,
+    ):
         cli.main(
             [
                 "--host",
@@ -106,17 +108,38 @@ def test_cli_parser_and_main_wiring(monkeypatch: pytest.MonkeyPatch) -> None:
                 "--port",
                 "9090",
                 "--config",
-                "my.json",
+                str(tmp_path / "my.json"),
                 "--token-file",
-                "my.tok",
+                str(tmp_path / "my.tok"),
             ]
         )
-        mock_run.assert_called_once_with("pocket_deck.server:app", host="127.0.0.1", port=9090)
 
-    assert os.environ["POCKET_DECK_HOST"] == "127.0.0.1"
-    assert os.environ["POCKET_DECK_PORT"] == "9090"
-    assert os.environ["POCKET_DECK_CONFIG"] == "my.json"
-    assert os.environ["POCKET_DECK_TOKEN_FILE"] == "my.tok"
+    mock_create.assert_called_once_with(
+        config_path=tmp_path / "my.json",
+        token_file=tmp_path / "my.tok",
+        bind_host="127.0.0.1",
+        port=9090,
+    )
+    mock_run.assert_called_once_with(fake_app, host="127.0.0.1", port=9090)
+    assert "POCKET_DECK_HOST" not in os.environ
+    assert "POCKET_DECK_PORT" not in os.environ
+
+
+def test_cli_init_config_writes_default_and_respects_force(tmp_path: Path) -> None:
+    dest = tmp_path / "nested" / "config.json"
+    cli.main(["init-config", "--config", str(dest)])
+    assert dest.is_file()
+    parsed = json.loads(dest.read_text(encoding="utf-8"))
+    assert len(parsed["buttons"]) > 0
+
+    dest.write_text('{"custom": true}', encoding="utf-8")
+    with pytest.raises(SystemExit) as exc_info:
+        cli.main(["init-config", "--config", str(dest)])
+    assert exc_info.value.code == 1
+    assert json.loads(dest.read_text(encoding="utf-8")) == {"custom": True}
+
+    cli.main(["init-config", "--config", str(dest), "--force"])
+    assert "buttons" in json.loads(dest.read_text(encoding="utf-8"))
 
 
 def test_ensure_dir_private_permissions_and_legacy_config_warning(
@@ -131,10 +154,17 @@ def test_ensure_dir_private_permissions_and_legacy_config_warning(
     legacy = tmp_path / "config.json"
     legacy.write_text("{}", encoding="utf-8")
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(server, "CONFIG_PATH", tmp_path / "other" / "config.json")
+    app = create_app(
+        config_path=tmp_path / "other" / "config.json",
+        token_file=tmp_path / ".pocket_deck_token",
+        backends=build_default_backends("linux"),
+        enable_monitor_loop=False,
+        print_banner=False,
+    )
+    runtime: AppRuntime = app.state.runtime
 
     with caplog.at_level(logging.WARNING, logger="pocket_deck.server"):
-        server._warn_if_legacy_cwd_config_ignored()
+        runtime.warn_if_legacy_cwd_config_ignored()
 
     assert "Found legacy" in caplog.text
     assert "--config" in caplog.text

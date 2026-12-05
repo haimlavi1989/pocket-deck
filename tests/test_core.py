@@ -108,29 +108,17 @@ def test_models_profile_resolution_and_language_validation() -> None:
 def test_token_generation_persistence_and_verification(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    token_file = tmp_path / ".pocket_deck_token"
     monkeypatch.delenv("POCKET_DECK_TOKEN", raising=False)
-    monkeypatch.setattr(security, "TOKEN_FILE", token_file)
+    token_file = tmp_path / ".pocket_deck_token"
+    tm = security.TokenManager(token_file=token_file)
 
-    created = security.get_or_create_token()
-    assert len(created) >= 32
+    generated = tm.get_or_create_token()
+    assert len(generated) >= security.MIN_TOKEN_LENGTH
     assert token_file.exists()
-    assert security.get_or_create_token() == created
-    assert security.verify_token(created) is True
-    assert security.verify_token("wrong") is False
-    assert security.verify_token("") is False
-
-
-def test_detect_listen_port_from_env_and_cli(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("POCKET_DECK_PORT", raising=False)
-    monkeypatch.setattr(sys, "argv", ["uvicorn", "server:app", "--port", "9010"])
-    assert security.detect_listen_port() == 9010
-
-    monkeypatch.setattr(sys, "argv", ["uvicorn", "server:app", "--port=9020"])
-    assert security.detect_listen_port() == 9020
-
-    monkeypatch.setenv("POCKET_DECK_PORT", "9030")
-    assert security.detect_listen_port() == 9030
+    assert tm.get_or_create_token() == generated
+    assert tm.verify_token(generated) is True
+    assert tm.verify_token("x" * 32) is False
+    assert tm.verify_token("") is False
 
 
 # --- actions.py ---
@@ -177,37 +165,37 @@ def test_macro_executes_targets_and_aggregates_errors(
 def test_token_enforces_min_length_and_permissions(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    tm = security.TokenManager(token_file=tmp_path / ".pocket_deck_token")
     monkeypatch.setenv("POCKET_DECK_TOKEN", "too-short")
     with pytest.raises(ValueError, match="at least 24"):
-        security.get_or_create_token()
+        tm.get_or_create_token()
 
     monkeypatch.delenv("POCKET_DECK_TOKEN", raising=False)
-    token_file = tmp_path / ".pocket_deck_token"
-    token_file.write_text("weak-token", encoding="utf-8")
-    monkeypatch.setattr(security, "TOKEN_FILE", token_file)
+    tm.token_file.write_text("weak-token", encoding="utf-8")
 
-    regenerated = security.get_or_create_token()
+    regenerated = tm.get_or_create_token()
     assert len(regenerated) >= security.MIN_TOKEN_LENGTH
-    assert token_file.read_text(encoding="utf-8").strip() == regenerated
+    assert tm.token_file.read_text(encoding="utf-8").strip() == regenerated
     if os.name != "nt":
-        assert (token_file.stat().st_mode & 0o777) == 0o600
+        assert (tm.token_file.stat().st_mode & 0o777) == 0o600
 
 
 def test_failed_auth_and_csrf_attempts_logged_without_token_leak(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     valid_token = "s" * 32
     bad_token = "b" * 32
     monkeypatch.setenv("POCKET_DECK_TOKEN", valid_token)
+    tm = security.TokenManager(token_file=tmp_path / ".pocket_deck_token")
     req = Request({"type": "http", "client": ("192.168.1.50", 12345)})
 
     with caplog.at_level(logging.WARNING, logger="pocket_deck.security"):
         with pytest.raises(HTTPException) as auth_exc:
-            security.require_auth(req, f"Bearer {bad_token}")
+            tm.require_auth(req, f"Bearer {bad_token}")
         assert auth_exc.value.status_code == 401
 
         with pytest.raises(HTTPException) as csrf_exc:
-            security.require_csrf_and_auth(req, f"Bearer {valid_token}", None)
+            tm.require_csrf_and_auth(req, f"Bearer {valid_token}", None)
         assert csrf_exc.value.status_code == 403
 
     assert "192.168.1.50" in caplog.text
@@ -218,17 +206,19 @@ def test_failed_auth_and_csrf_attempts_logged_without_token_leak(
 
 
 def test_verify_token_handles_non_ascii_without_error(
-    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("POCKET_DECK_TOKEN", "a" * 32)
-    assert security.verify_token("é" * 32) is False
-    assert security.verify_token("א" * 32) is False
+    tm = security.TokenManager(token_file=tmp_path / ".pocket_deck_token")
+    assert tm.verify_token("\u00e9" * 32) is False
+    assert tm.verify_token("\u05d0" * 32) is False
 
 
 def test_print_pairing_banner_validates_token_when_stdout_is_none(
-    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("POCKET_DECK_TOKEN", "too-short")
     monkeypatch.setattr(sys, "stdout", None)
+    tm = security.TokenManager(token_file=tmp_path / ".pocket_deck_token")
     with pytest.raises(ValueError, match="at least 24"):
-        security.print_pairing_banner("127.0.0.1")
+        tm.print_pairing_banner("127.0.0.1")
