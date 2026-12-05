@@ -9,8 +9,7 @@ from fastapi import Header, HTTPException, Request, WebSocket, status
 
 logger = logging.getLogger(__name__)
 
-BASE_DIR = Path(__file__).parent
-TOKEN_FILE = BASE_DIR / ".pocket_deck_token"
+TOKEN_FILE = Path(os.getenv("POCKET_DECK_TOKEN_FILE", ".pocket_deck_token"))
 CUSTOM_CLIENT_HEADER = "1"
 MIN_TOKEN_LENGTH = 24
 

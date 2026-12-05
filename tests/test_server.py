@@ -11,7 +11,7 @@ from fastapi import WebSocket
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-import server
+from pocket_deck import server
 
 TEST_TOKEN = "local-unit-test-token-value"
 AUTH_HEADERS = {
@@ -265,7 +265,7 @@ def test_unknown_button_404(client: TestClient) -> None:
     assert res.status_code == 404
 
 
-@patch("registry.execute_action")
+@patch("pocket_deck.registry.execute_action")
 def test_valid_button_dispatched(mock_exec: MagicMock, client: TestClient) -> None:
     res = client.post("/api/trigger/open_docs", headers=AUTH_HEADERS)
     assert res.status_code == 200
@@ -287,7 +287,7 @@ def test_hardware_audio_media_and_language_commands(client: TestClient) -> None:
     assert lang_res.json()["language"]["current"] == "HE"
 
 
-@patch("registry.execute_action", side_effect=RuntimeError("sensitive-internal-detail"))
+@patch("pocket_deck.registry.execute_action", side_effect=RuntimeError("sensitive-internal-detail"))
 def test_trigger_unexpected_error_hides_internal_details(_: MagicMock, client: TestClient) -> None:
     res = client.post("/api/trigger/open_docs", headers=AUTH_HEADERS)
     assert res.status_code == 500
