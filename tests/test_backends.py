@@ -14,6 +14,13 @@ from pocket_deck.backends import (
     WindowsMediaBackend,
     build_default_backends,
 )
+from pocket_deck.models import (
+    AudioState,
+    ForegroundApp,
+    LanguageState,
+    MediaState,
+    TelemetryState,
+)
 
 
 def test_build_default_backends_selects_by_platform() -> None:
@@ -35,14 +42,14 @@ def test_build_default_backends_selects_by_platform() -> None:
 
 def test_null_backends_report_unsupported_and_raise_on_mutations() -> None:
     audio = NullAudioBackend()
-    assert audio.get_state() == {
-        "supported": False,
-        "volume": 0,
-        "muted": False,
-        "mic_muted": False,
-        "output_device": "",
-        "output_devices": [],
-    }
+    assert audio.get_state() == AudioState(
+        supported=False,
+        volume=0,
+        muted=False,
+        mic_muted=False,
+        output_device="",
+        output_devices=[],
+    )
     with pytest.raises(UnsupportedPlatformError):
         audio.set_volume(80)
     with pytest.raises(UnsupportedPlatformError):
@@ -55,13 +62,13 @@ def test_null_backends_report_unsupported_and_raise_on_mutations() -> None:
         audio.cycle_output_device()
 
     media = NullMediaBackend()
-    assert asyncio.run(media.get_state()) == {
-        "supported": False,
-        "is_playing": False,
-        "status": "unavailable",
-        "title": "",
-        "has_session": False,
-    }
+    assert asyncio.run(media.get_state()) == MediaState(
+        supported=False,
+        is_playing=False,
+        status="unavailable",
+        title="",
+        has_session=False,
+    )
     with pytest.raises(UnsupportedPlatformError):
         asyncio.run(media.toggle_play_pause())
     with pytest.raises(UnsupportedPlatformError):
@@ -70,7 +77,7 @@ def test_null_backends_report_unsupported_and_raise_on_mutations() -> None:
         asyncio.run(media.prev_track())
 
     lang = NullLanguageBackend()
-    assert lang.get_state() == {"supported": False, "current": "", "layouts": []}
+    assert lang.get_state() == LanguageState(supported=False, current="", layouts=[])
     with pytest.raises(UnsupportedPlatformError):
         lang.cycle_language()
     with pytest.raises(UnsupportedPlatformError):
@@ -78,7 +85,8 @@ def test_null_backends_report_unsupported_and_raise_on_mutations() -> None:
 
     monitor = NullContextMonitor()
     assert monitor.supports_foreground is False
-    assert monitor.get_foreground_app() == {"process": "", "title": ""}
+    assert monitor.get_foreground_app() == ForegroundApp(process="", title="")
     telemetry = monitor.get_telemetry()
-    assert 0 <= telemetry["cpu_percent"] <= 100
-    assert 0 <= telemetry["ram_percent"] <= 100
+    assert isinstance(telemetry, TelemetryState)
+    assert 0 <= telemetry.cpu_percent <= 100
+    assert 0 <= telemetry.ram_percent <= 100
