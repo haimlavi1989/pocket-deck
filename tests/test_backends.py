@@ -1,0 +1,84 @@
+import asyncio
+
+import pytest
+
+from pocket_deck.backends import (
+    NullAudioBackend,
+    NullContextMonitor,
+    NullLanguageBackend,
+    NullMediaBackend,
+    UnsupportedPlatformError,
+    WindowsAudioBackend,
+    WindowsContextMonitor,
+    WindowsLanguageBackend,
+    WindowsMediaBackend,
+    build_default_backends,
+)
+
+
+def test_build_default_backends_selects_by_platform() -> None:
+    win = build_default_backends("Windows")
+    assert isinstance(win.audio, WindowsAudioBackend)
+    assert isinstance(win.media, WindowsMediaBackend)
+    assert isinstance(win.language, WindowsLanguageBackend)
+    assert isinstance(win.monitor, WindowsContextMonitor)
+    assert win.monitor.supports_foreground is True
+
+    for os_name in ("Linux", "Darwin"):
+        non_win = build_default_backends(os_name)
+        assert isinstance(non_win.audio, NullAudioBackend)
+        assert isinstance(non_win.media, NullMediaBackend)
+        assert isinstance(non_win.language, NullLanguageBackend)
+        assert isinstance(non_win.monitor, NullContextMonitor)
+        assert non_win.monitor.supports_foreground is False
+
+
+def test_null_backends_report_unsupported_and_raise_on_mutations() -> None:
+    audio = NullAudioBackend()
+    assert audio.get_state() == {
+        "supported": False,
+        "volume": 0,
+        "muted": False,
+        "mic_muted": False,
+        "output_device": "",
+        "output_devices": [],
+    }
+    with pytest.raises(UnsupportedPlatformError):
+        audio.set_volume(80)
+    with pytest.raises(UnsupportedPlatformError):
+        audio.step_volume(5)
+    with pytest.raises(UnsupportedPlatformError):
+        audio.toggle_mute()
+    with pytest.raises(UnsupportedPlatformError):
+        audio.toggle_mic_mute()
+    with pytest.raises(UnsupportedPlatformError):
+        audio.cycle_output_device()
+
+    media = NullMediaBackend()
+    assert asyncio.run(media.get_state()) == {
+        "supported": False,
+        "is_playing": False,
+        "status": "unavailable",
+        "title": "",
+        "has_session": False,
+    }
+    with pytest.raises(UnsupportedPlatformError):
+        asyncio.run(media.toggle_play_pause())
+    with pytest.raises(UnsupportedPlatformError):
+        asyncio.run(media.next_track())
+    with pytest.raises(UnsupportedPlatformError):
+        asyncio.run(media.prev_track())
+
+    lang = NullLanguageBackend()
+    assert lang.get_state() == {"supported": False, "current": "", "layouts": []}
+    with pytest.raises(UnsupportedPlatformError):
+        lang.cycle_language()
+    with pytest.raises(UnsupportedPlatformError):
+        lang.set_language("he")
+
+    monitor = NullContextMonitor()
+    assert monitor.supports_foreground is False
+    assert monitor.get_foreground_app() == {"process": "", "title": ""}
+    telemetry = monitor.get_telemetry()
+    assert 0 <= telemetry["cpu_percent"] <= 100
+    assert 0 <= telemetry["ram_percent"] <= 100

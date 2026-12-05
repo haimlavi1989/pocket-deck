@@ -2,7 +2,7 @@ import asyncio
 from collections.abc import Awaitable, Callable
 
 from pocket_deck.actions import execute_action
-from pocket_deck.language_manager import LanguageController
+from pocket_deck.backends.protocols import LanguageBackend
 from pocket_deck.models import ButtonConfig, DeckConfig, ExecutionResult
 
 BuiltinHandler = Callable[[], Awaitable[ExecutionResult]]
@@ -11,7 +11,7 @@ BuiltinHandler = Callable[[], Awaitable[ExecutionResult]]
 class CommandRegistry:
     """Dispatches built-in hardware commands and config-backed button actions."""
 
-    def __init__(self, language_ctrl: LanguageController | None = None) -> None:
+    def __init__(self, language_ctrl: LanguageBackend | None = None) -> None:
         self._builtins: dict[str, BuiltinHandler] = {}
         self._language = language_ctrl
 
