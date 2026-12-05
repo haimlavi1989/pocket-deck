@@ -78,7 +78,7 @@ pip install -e .
 3. Start the server on your local network:
 
 ```bash
-uvicorn server:app --host 0.0.0.0 --port 8000
+pocket-deck --host 0.0.0.0 --port 8000
 ```
 
 4. Scan the terminal QR code from a phone or tablet on the same Wi-Fi network, then add the page to your home screen for full-screen PWA mode.

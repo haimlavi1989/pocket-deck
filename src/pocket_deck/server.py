@@ -1,11 +1,13 @@
 import asyncio
+import atexit
 import json
 import logging
 import os
 import socket
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager, suppress
+from contextlib import ExitStack, asynccontextmanager, suppress
 from importlib.metadata import PackageNotFoundError, version
+from importlib.resources import as_file, files
 from pathlib import Path
 from typing import Any
 
@@ -13,13 +15,13 @@ from fastapi import Depends, FastAPI, HTTPException, WebSocket, WebSocketDisconn
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from audio_manager import AudioController
-from context_monitor import SystemContextMonitor
-from language_manager import LanguageController
-from media_manager import MediaController
-from models import DeckConfig, ExecutionResult
-from registry import CommandRegistry
-from security import (
+from pocket_deck.audio_manager import AudioController
+from pocket_deck.context_monitor import SystemContextMonitor
+from pocket_deck.language_manager import LanguageController
+from pocket_deck.media_manager import MediaController
+from pocket_deck.models import DeckConfig, ExecutionResult
+from pocket_deck.registry import CommandRegistry
+from pocket_deck.security import (
     authenticate_websocket,
     detect_listen_port,
     get_or_create_token,
@@ -39,9 +41,10 @@ try:
 except PackageNotFoundError:
     APP_VERSION = "3.2.0"
 
-BASE_DIR = Path(__file__).parent
-CONFIG_PATH = BASE_DIR / "config.json"
-STATIC_DIR = BASE_DIR / "static"
+_resource_stack = ExitStack()
+atexit.register(_resource_stack.close)
+CONFIG_PATH = Path(os.getenv("POCKET_DECK_CONFIG", "config.json"))
+STATIC_DIR: Path = _resource_stack.enter_context(as_file(files("pocket_deck").joinpath("static")))
 WS_SEND_TIMEOUT_SEC = 1.0
 
 audio = AudioController()
@@ -51,6 +54,7 @@ language = LanguageController()
 commands = CommandRegistry(language_ctrl=language)
 clients: set[WebSocket] = set()
 _config_cache: tuple[Path, int, int, DeckConfig] | None = None
+_default_config_cache: DeckConfig | None = None
 
 state: dict[str, Any] = {
     "version": APP_VERSION,
@@ -68,7 +72,14 @@ state: dict[str, Any] = {
 
 
 def load_config(*, fallback_to_cache: bool = False) -> DeckConfig:
-    global _config_cache
+    global _config_cache, _default_config_cache
+    if not CONFIG_PATH.exists():
+        if _default_config_cache is None:
+            raw_default = (
+                files("pocket_deck").joinpath("default_config.json").read_text(encoding="utf-8")
+            )
+            _default_config_cache = DeckConfig.model_validate(json.loads(raw_default))
+        return _default_config_cache
     try:
         stat = CONFIG_PATH.stat()
         if (
