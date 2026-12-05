@@ -1,6 +1,10 @@
 from typing import Any, Protocol
 
 
+class UnsupportedPlatformError(NotImplementedError):
+    """Raised when a hardware/OS control is invoked on an unsupported platform."""
+
+
 class AudioBackend(Protocol):
     def get_state(self) -> dict[str, Any]: ...
     def set_volume(self, level: int) -> dict[str, Any]: ...
@@ -24,5 +28,7 @@ class LanguageBackend(Protocol):
 
 
 class ContextMonitorBackend(Protocol):
+    supports_foreground: bool
+
     def get_telemetry(self) -> dict[str, int]: ...
     def get_foreground_app(self) -> dict[str, str]: ...

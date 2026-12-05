@@ -2,12 +2,15 @@ from typing import Any
 
 import psutil
 
+from pocket_deck.backends.protocols import UnsupportedPlatformError
+
 
 class NullAudioBackend:
-    """Honest no-op audio backend for platforms without native audio control."""
+    """Honest unsupported audio backend for non-Windows hosts."""
 
     def get_state(self) -> dict[str, Any]:
         return {
+            "supported": False,
             "volume": 0,
             "muted": False,
             "mic_muted": False,
@@ -17,27 +20,28 @@ class NullAudioBackend:
 
     def set_volume(self, level: int) -> dict[str, Any]:
         del level
-        return self.get_state()
+        raise UnsupportedPlatformError("Audio volume control is not supported on this platform")
 
     def step_volume(self, delta: int) -> dict[str, Any]:
         del delta
-        return self.get_state()
+        raise UnsupportedPlatformError("Audio volume control is not supported on this platform")
 
     def toggle_mute(self) -> dict[str, Any]:
-        return self.get_state()
+        raise UnsupportedPlatformError("Audio mute control is not supported on this platform")
 
     def toggle_mic_mute(self) -> dict[str, Any]:
-        return self.get_state()
+        raise UnsupportedPlatformError("Microphone mute control is not supported on this platform")
 
     def cycle_output_device(self) -> dict[str, Any]:
-        return self.get_state()
+        raise UnsupportedPlatformError("Audio output switching is not supported on this platform")
 
 
 class NullMediaBackend:
-    """Honest no-op media backend for platforms without SMTC integration."""
+    """Honest unsupported media backend for hosts without SMTC integration."""
 
     async def get_state(self) -> dict[str, Any]:
         return {
+            "supported": False,
             "is_playing": False,
             "status": "unavailable",
             "title": "",
@@ -45,34 +49,41 @@ class NullMediaBackend:
         }
 
     async def toggle_play_pause(self) -> dict[str, Any]:
-        return await self.get_state()
+        raise UnsupportedPlatformError("Media transport control is not supported on this platform")
 
     async def next_track(self) -> dict[str, Any]:
-        return await self.get_state()
+        raise UnsupportedPlatformError("Media transport control is not supported on this platform")
 
     async def prev_track(self) -> dict[str, Any]:
-        return await self.get_state()
+        raise UnsupportedPlatformError("Media transport control is not supported on this platform")
 
 
 class NullLanguageBackend:
-    """Honest no-op keyboard layout backend for unsupported platforms."""
+    """Honest unsupported keyboard layout backend for non-Windows hosts."""
 
     def get_state(self) -> dict[str, Any]:
         return {
+            "supported": False,
             "current": "",
             "layouts": [],
         }
 
     def cycle_language(self) -> dict[str, Any]:
-        return self.get_state()
+        raise UnsupportedPlatformError(
+            "Keyboard layout switching is not supported on this platform"
+        )
 
     def set_language(self, target_code: str) -> dict[str, Any]:
         del target_code
-        return self.get_state()
+        raise UnsupportedPlatformError(
+            "Keyboard layout switching is not supported on this platform"
+        )
 
 
 class NullContextMonitor:
-    """Cross-platform psutil telemetry with no-op foreground window detection."""
+    """Cross-platform psutil telemetry with foreground window detection marked unsupported."""
+
+    supports_foreground: bool = False
 
     def __init__(self) -> None:
         psutil.cpu_percent(interval=None)

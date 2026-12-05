@@ -1,9 +1,10 @@
 import asyncio
 import json
+import logging
 import sys
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -11,7 +12,11 @@ from fastapi import FastAPI, WebSocket
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from pocket_deck.backends import PlatformBackends
+from pocket_deck.backends import (
+    PlatformBackends,
+    UnsupportedPlatformError,
+    build_default_backends,
+)
 from pocket_deck.server import APP_VERSION, AppRuntime, create_app
 
 TEST_TOKEN = "local-unit-test-token-value"
@@ -65,6 +70,7 @@ FIXTURE_CONFIG: dict[str, Any] = {
 def _make_mock_backends() -> PlatformBackends:
     mock_audio = MagicMock()
     mock_audio.get_state.return_value = {
+        "supported": True,
         "volume": 65,
         "muted": False,
         "mic_muted": False,
@@ -72,6 +78,7 @@ def _make_mock_backends() -> PlatformBackends:
         "output_devices": ["Speakers"],
     }
     mock_audio.set_volume.side_effect = lambda level: {
+        "supported": True,
         "volume": level,
         "muted": False,
         "mic_muted": False,
@@ -79,6 +86,7 @@ def _make_mock_backends() -> PlatformBackends:
         "output_devices": ["Speakers"],
     }
     mock_audio.toggle_mute.return_value = {
+        "supported": True,
         "volume": 65,
         "muted": True,
         "mic_muted": False,
@@ -86,6 +94,7 @@ def _make_mock_backends() -> PlatformBackends:
         "output_devices": ["Speakers"],
     }
     mock_audio.step_volume.return_value = {
+        "supported": True,
         "volume": 70,
         "muted": False,
         "mic_muted": False,
@@ -93,6 +102,7 @@ def _make_mock_backends() -> PlatformBackends:
         "output_devices": ["Speakers"],
     }
     mock_audio.toggle_mic_mute.return_value = {
+        "supported": True,
         "volume": 65,
         "muted": False,
         "mic_muted": True,
@@ -100,6 +110,7 @@ def _make_mock_backends() -> PlatformBackends:
         "output_devices": ["Speakers"],
     }
     mock_audio.cycle_output_device.return_value = {
+        "supported": True,
         "volume": 65,
         "muted": False,
         "mic_muted": False,
@@ -109,26 +120,60 @@ def _make_mock_backends() -> PlatformBackends:
 
     mock_media = MagicMock()
     mock_media.get_state = AsyncMock(
-        return_value={"is_playing": False, "status": "paused", "title": "", "has_session": False}
+        return_value={
+            "supported": True,
+            "is_playing": False,
+            "status": "paused",
+            "title": "",
+            "has_session": False,
+        }
     )
     mock_media.toggle_play_pause = AsyncMock(
-        return_value={"is_playing": True, "status": "playing", "title": "Demo", "has_session": True}
+        return_value={
+            "supported": True,
+            "is_playing": True,
+            "status": "playing",
+            "title": "Demo",
+            "has_session": True,
+        }
     )
     mock_media.next_track = AsyncMock(
-        return_value={"is_playing": True, "status": "playing", "title": "Next", "has_session": True}
+        return_value={
+            "supported": True,
+            "is_playing": True,
+            "status": "playing",
+            "title": "Next",
+            "has_session": True,
+        }
     )
     mock_media.prev_track = AsyncMock(
-        return_value={"is_playing": True, "status": "playing", "title": "Prev", "has_session": True}
+        return_value={
+            "supported": True,
+            "is_playing": True,
+            "status": "playing",
+            "title": "Prev",
+            "has_session": True,
+        }
     )
 
     mock_monitor = MagicMock()
+    mock_monitor.supports_foreground = True
     mock_monitor.get_telemetry.return_value = {"cpu_percent": 18, "ram_percent": 44}
     mock_monitor.get_foreground_app.return_value = {"process": "", "title": ""}
 
     mock_language = MagicMock()
-    mock_language.get_state.return_value = {"current": "EN", "layouts": ["EN", "HE"]}
-    mock_language.cycle_language.return_value = {"current": "HE", "layouts": ["EN", "HE"]}
+    mock_language.get_state.return_value = {
+        "supported": True,
+        "current": "EN",
+        "layouts": ["EN", "HE"],
+    }
+    mock_language.cycle_language.return_value = {
+        "supported": True,
+        "current": "HE",
+        "layouts": ["EN", "HE"],
+    }
     mock_language.set_language.side_effect = lambda code: {
+        "supported": True,
         "current": code.upper(),
         "layouts": ["EN", "HE"],
     }
@@ -370,3 +415,175 @@ def test_multiple_create_app_instances_have_isolated_state(
         state_b = client_b.get("/api/state", headers=AUTH_HEADERS).json()
         assert state_b["context"]["mode"] == "auto"
         assert state_b["context"]["active_profile"] == "default"
+
+
+def test_unsupported_platform_controls_return_501_and_report_supported_false(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("POCKET_DECK_TOKEN", TEST_TOKEN)
+    cfg = tmp_path / "config.json"
+    cfg.write_text(json.dumps(FIXTURE_CONFIG), encoding="utf-8")
+
+    app = create_app(
+        config_path=cfg,
+        token_file=tmp_path / ".pocket_deck_token",
+        backends=build_default_backends("linux"),
+        enable_monitor_loop=False,
+        print_banner=False,
+    )
+    with TestClient(app) as linux_client:
+        state_res = linux_client.get("/api/state", headers=AUTH_HEADERS)
+        assert state_res.status_code == 200
+        st = state_res.json()
+        assert st["audio"]["supported"] is False
+        assert st["media"]["supported"] is False
+        assert st["language"]["supported"] is False
+        assert st["context"]["auto_supported"] is False
+
+        for endpoint in (
+            "/api/volume/50",
+            "/api/audio/mic-mute",
+            "/api/audio/switch-output",
+            "/api/language/cycle",
+            "/api/trigger/vol_up",
+            "/api/trigger/vol_down",
+            "/api/trigger/vol_mute",
+            "/api/trigger/media_play",
+            "/api/trigger/media_next",
+            "/api/trigger/media_prev",
+            "/api/trigger/lang_cycle",
+        ):
+            res = linux_client.post(endpoint, headers=AUTH_HEADERS)
+            assert res.status_code == 501, f"Expected 501 for {endpoint}, got {res.status_code}"
+
+        html = linux_client.get("/").text
+        assert "control-unsupported" in html
+        assert "res.status === 501" in html
+
+
+def test_poll_system_once_broadcasts_on_change_applies_preferred_language_and_respects_manual_pin(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("POCKET_DECK_TOKEN", TEST_TOKEN)
+    cfg = tmp_path / "config.json"
+    cfg.write_text(json.dumps(FIXTURE_CONFIG), encoding="utf-8")
+    backends = _make_mock_backends()
+    mock_monitor = cast(MagicMock, backends.monitor)
+    mock_language = cast(MagicMock, backends.language)
+
+    app = create_app(
+        config_path=cfg,
+        token_file=tmp_path / ".pocket_deck_token",
+        backends=backends,
+        enable_monitor_loop=False,
+        print_banner=False,
+    )
+    runtime: AppRuntime = app.state.runtime
+    ws = MagicMock(spec=WebSocket)
+    ws.send_text = AsyncMock(return_value=None)
+    runtime.clients.add(ws)
+
+    # First poll populates state and broadcasts once
+    asyncio.run(runtime.poll_system_once())
+    assert ws.send_text.await_count == 1
+
+    # Second poll with identical state produces no redundant broadcast
+    asyncio.run(runtime.poll_system_once())
+    assert ws.send_text.await_count == 1
+
+    # Foreground switches to cursor.exe -> auto profile switches & calls set_language("en")
+    mock_monitor.get_foreground_app.return_value = {
+        "process": "cursor.exe",
+        "title": "server.py",
+    }
+    asyncio.run(runtime.poll_system_once())
+    assert runtime.state["context"]["active_profile"] == "cursor"
+    mock_language.set_language.assert_called_once_with("en")
+    assert ws.send_text.await_count == 2
+
+    # Manual pin to default is not overwritten by foreground app and does not trigger set_language
+    mock_language.set_language.reset_mock()
+    runtime.state["context"]["mode"] = "manual"
+    runtime.state["context"]["active_profile"] = "default"
+    mock_monitor.get_foreground_app.return_value = {
+        "process": "cursor.exe",
+        "title": "models.py",
+    }
+    asyncio.run(runtime.poll_system_once())
+    assert runtime.state["context"]["mode"] == "manual"
+    assert runtime.state["context"]["active_profile"] == "default"
+    mock_language.set_language.assert_not_called()
+    assert ws.send_text.await_count == 3
+
+
+def test_poll_system_once_tolerates_unsupported_language_on_profile_switch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("POCKET_DECK_TOKEN", TEST_TOKEN)
+    cfg = tmp_path / "config.json"
+    cfg.write_text(json.dumps(FIXTURE_CONFIG), encoding="utf-8")
+    backends = _make_mock_backends()
+    mock_monitor = cast(MagicMock, backends.monitor)
+    mock_language = cast(MagicMock, backends.language)
+    mock_language.set_language.side_effect = UnsupportedPlatformError("no layout control")
+    mock_monitor.get_foreground_app.return_value = {
+        "process": "cursor.exe",
+        "title": "app.py",
+    }
+
+    app = create_app(
+        config_path=cfg,
+        token_file=tmp_path / ".pocket_deck_token",
+        backends=backends,
+        enable_monitor_loop=False,
+        print_banner=False,
+    )
+    runtime: AppRuntime = app.state.runtime
+    asyncio.run(runtime.poll_system_once())
+    assert runtime.state["context"]["active_profile"] == "cursor"
+
+
+def test_system_monitor_loop_survives_unhandled_exception(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setenv("POCKET_DECK_TOKEN", TEST_TOKEN)
+    cfg = tmp_path / "config.json"
+    cfg.write_text(json.dumps(FIXTURE_CONFIG), encoding="utf-8")
+    backends = _make_mock_backends()
+
+    app = create_app(
+        config_path=cfg,
+        token_file=tmp_path / ".pocket_deck_token",
+        backends=backends,
+        poll_interval_sec=0.01,
+        enable_monitor_loop=False,
+        print_banner=False,
+    )
+    runtime: AppRuntime = app.state.runtime
+
+    calls = 0
+    recovered = asyncio.Event()
+
+    async def flaky_poll() -> None:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise RuntimeError("transient backend failure")
+        recovered.set()
+
+    monkeypatch.setattr(runtime, "poll_system_once", flaky_poll)
+
+    async def _run_loop_until_recovery() -> None:
+        task = asyncio.create_task(runtime.system_monitor_loop())
+        try:
+            await asyncio.wait_for(recovered.wait(), timeout=1.0)
+        finally:
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+
+    with caplog.at_level(logging.ERROR, logger="pocket_deck.server"):
+        asyncio.run(_run_loop_until_recovery())
+
+    assert calls >= 2
+    assert "Unhandled error during system monitor tick" in caplog.text

@@ -48,6 +48,7 @@ class TokenManager:
 
     def __init__(self, token_file: Path | None = None) -> None:
         self.token_file = token_file if token_file is not None else resolve_token_file()
+        self._cached_token: str | None = None
 
     def get_or_create_token(self) -> str:
         env_token = os.getenv("POCKET_DECK_TOKEN", "").strip()
@@ -57,9 +58,12 @@ class TokenManager:
                     f"POCKET_DECK_TOKEN must be at least {MIN_TOKEN_LENGTH} characters long"
                 )
             return env_token
+        if self._cached_token is not None:
+            return self._cached_token
         if self.token_file.exists():
             stored = self.token_file.read_text(encoding="utf-8").strip()
             if len(stored) >= MIN_TOKEN_LENGTH:
+                self._cached_token = stored
                 return stored
             logger.warning(
                 "Stored token in %s is shorter than %d characters; regenerating",
@@ -68,6 +72,7 @@ class TokenManager:
             )
         token = secrets.token_urlsafe(32)
         _write_token_file(self.token_file, token)
+        self._cached_token = token
         return token
 
     def verify_token(self, candidate: str) -> bool:

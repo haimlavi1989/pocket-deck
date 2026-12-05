@@ -222,3 +222,16 @@ def test_print_pairing_banner_validates_token_when_stdout_is_none(
     tm = security.TokenManager(token_file=tmp_path / ".pocket_deck_token")
     with pytest.raises(ValueError, match="at least 24"):
         tm.print_pairing_banner("127.0.0.1")
+
+
+def test_token_manager_caches_file_token_in_memory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("POCKET_DECK_TOKEN", raising=False)
+    token_file = tmp_path / ".pocket_deck_token"
+    tm = security.TokenManager(token_file=token_file)
+
+    first = tm.get_or_create_token()
+    token_file.unlink()
+    assert tm.get_or_create_token() == first
+    assert tm.verify_token(first) is True

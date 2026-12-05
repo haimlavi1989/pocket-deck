@@ -12,6 +12,7 @@ from pocket_deck.backends.protocols import (
     ContextMonitorBackend,
     LanguageBackend,
     MediaBackend,
+    UnsupportedPlatformError,
 )
 from pocket_deck.backends.windows import (
     WindowsAudioBackend,
@@ -56,6 +57,7 @@ __all__ = [
     "NullLanguageBackend",
     "NullMediaBackend",
     "PlatformBackends",
+    "UnsupportedPlatformError",
     "WindowsAudioBackend",
     "WindowsContextMonitor",
     "WindowsLanguageBackend",

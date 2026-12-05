@@ -10,12 +10,16 @@ from importlib.resources import as_file, files
 from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse
+from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from pocket_deck import __version__
-from pocket_deck.backends import PlatformBackends, build_default_backends
+from pocket_deck.backends import (
+    PlatformBackends,
+    UnsupportedPlatformError,
+    build_default_backends,
+)
 from pocket_deck.models import DeckConfig, ExecutionResult
 from pocket_deck.paths import resolve_config_path
 from pocket_deck.registry import CommandRegistry
@@ -60,6 +64,7 @@ def _initial_state() -> dict[str, Any]:
             "title": "",
             "active_profile": "default",
             "mode": "auto",
+            "auto_supported": True,
         },
     }
 
@@ -157,7 +162,8 @@ class AppRuntime:
         self, config: DeckConfig, fg: dict[str, str]
     ) -> tuple[bool, str | None]:
         """Update context state atomically without overwriting manual pins."""
-        ctx: dict[str, str] = self.state["context"]
+        ctx: dict[str, Any] = self.state["context"]
+        ctx["auto_supported"] = bool(self.backends.monitor.supports_foreground)
         prev_profile = str(ctx.get("active_profile", "default"))
         changed = False
 
@@ -210,9 +216,10 @@ class AppRuntime:
         if ctx_changed:
             changed = True
             if pref_lang:
-                self.state["language"] = await asyncio.to_thread(
-                    self.backends.language.set_language, pref_lang
-                )
+                with suppress(UnsupportedPlatformError):
+                    self.state["language"] = await asyncio.to_thread(
+                        self.backends.language.set_language, pref_lang
+                    )
 
         new_lang = await asyncio.to_thread(self.backends.language.get_state)
         if new_lang != self.state["language"]:
@@ -341,6 +348,10 @@ def create_app(
     app = FastAPI(title="Pocket Deck", version=APP_VERSION, lifespan=lifespan)
     app.state.runtime = runtime
 
+    @app.exception_handler(UnsupportedPlatformError)
+    async def _unsupported_platform_handler(_: Request, exc: Exception) -> JSONResponse:
+        return JSONResponse(status_code=501, content={"detail": str(exc)})
+
     if static_dir.exists():
         app.mount("/static", StaticFiles(directory=static_dir), name="static")
 
@@ -371,6 +382,8 @@ def create_app(
             while True:
                 await ws.receive_text()
         except WebSocketDisconnect:
+            pass
+        finally:
             runtime.clients.discard(ws)
 
     @app.post(
@@ -388,6 +401,8 @@ def create_app(
             return result
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except UnsupportedPlatformError:
+            raise
         except Exception as exc:
             logger.exception("Failed executing button '%s'", button_id)
             raise HTTPException(status_code=500, detail="Internal action execution error") from exc

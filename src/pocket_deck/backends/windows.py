@@ -137,6 +137,7 @@ class WindowsAudioBackend:
                 device_names = [active_name]
 
             return {
+                "supported": True,
                 "volume": vol_pct,
                 "muted": muted,
                 "mic_muted": mic_muted,
@@ -258,6 +259,7 @@ class WindowsMediaBackend:
             session = await self._get_session()
             if session is None:
                 return {
+                    "supported": True,
                     "is_playing": False,
                     "status": "idle",
                     "title": "",
@@ -282,6 +284,7 @@ class WindowsMediaBackend:
                     title = str(props.title).strip()
 
             return {
+                "supported": True,
                 "is_playing": is_playing,
                 "status": status_map.get(status_code, "idle"),
                 "title": title,
@@ -290,6 +293,7 @@ class WindowsMediaBackend:
         except Exception:
             logger.debug("Failed reading Windows SMTC media state", exc_info=True)
             return {
+                "supported": True,
                 "is_playing": False,
                 "status": "idle",
                 "title": "",
@@ -452,12 +456,13 @@ class WindowsLanguageBackend:
             if current_code not in codes:
                 codes.insert(0, current_code)
             return {
+                "supported": True,
                 "current": current_code,
                 "layouts": codes,
             }
         except Exception:
             logger.debug("Failed reading Windows keyboard layouts", exc_info=True)
-            return {"current": "", "layouts": []}
+            return {"supported": True, "current": "", "layouts": []}
 
     def cycle_language(self) -> dict[str, Any]:
         try:
@@ -470,7 +475,7 @@ class WindowsLanguageBackend:
             idx = codes.index(current_code) if current_code in codes else 0
             next_hkl, next_code = layouts[(idx + 1) % len(layouts)]
             self._post_win_layout(fg_hwnd, next_hkl)
-            return {"current": next_code, "layouts": codes}
+            return {"supported": True, "current": next_code, "layouts": codes}
         except Exception:
             logger.warning("Failed cycling Windows keyboard layout", exc_info=True)
             return self.get_state()
@@ -484,13 +489,13 @@ class WindowsLanguageBackend:
             layouts, active_hkl, fg_hwnd = self._get_win_layouts()
             codes = [code for _, code in layouts]
             if _lang_id_to_iso(active_hkl) == wanted:
-                return {"current": wanted, "layouts": codes}
+                return {"supported": True, "current": wanted, "layouts": codes}
 
             for hkl_val, code in layouts:
                 if code == wanted:
                     self._post_win_layout(fg_hwnd, hkl_val)
-                    return {"current": wanted, "layouts": codes}
-            return {"current": _lang_id_to_iso(active_hkl), "layouts": codes}
+                    return {"supported": True, "current": wanted, "layouts": codes}
+            return {"supported": True, "current": _lang_id_to_iso(active_hkl), "layouts": codes}
         except Exception:
             logger.warning("Failed setting Windows keyboard layout to %s", wanted, exc_info=True)
             return self.get_state()
@@ -498,6 +503,8 @@ class WindowsLanguageBackend:
 
 class WindowsContextMonitor:
     """Tracks foreground Windows application context and live CPU/RAM utilization."""
+
+    supports_foreground: bool = True
 
     def __init__(self) -> None:
         psutil.cpu_percent(interval=None)
