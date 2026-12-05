@@ -1,23 +1,42 @@
 # Contributing to Pocket Deck
 
-Thank you for your interest in improving Pocket Deck!
+Thanks for your interest in contributing to Pocket Deck.
 
-## Architecture Overview
+## Development Setup
 
-Pocket Deck is structured around strict separation between transport, validation, and platform execution:
-
-- `server.py` — FastAPI HTTP/WebSocket transport layer and background state broadcaster.
-- `security.py` — Cryptographic pairing token lifecycle, constant-time verification, and anti-CSRF guards.
-- `models.py` — Pydantic v2 schemas for `config.json`, profile matching, and cyclic macro detection.
-- `registry.py` — `CommandRegistry` decoupling built-in hardware commands from user-configured actions.
-- `actions.py` — Cross-platform action execution (Win32 `keybd_event`, `ShellExecute`, macOS/Linux fallbacks).
-- `audio_manager.py` — Windows Core Audio (`pycaw`) controller with thread-safe COM scoping.
-- `media_manager.py` — Windows SMTC (`winrt`) live playback session state and transport controls.
-- `context_monitor.py` — Foreground process detection (`GetForegroundWindow`) and live CPU/RAM telemetry.
-
-## Local Development Setup
+1. Fork and clone the repository.
+2. Create and activate a Python 3.11+ virtual environment.
+3. Install the project with development tools:
 
 ```bash
-python -m venv .venv
-# Windows: .venv\Scripts\activate | Linux/macOS: source .venv/bin/activate
 pip install -e ".[dev]"
+```
+
+## Local Quality Gates
+
+All pull requests are verified by GitHub Actions on both Linux and Windows (Python 3.11 and 3.12). Run the same checks locally before pushing:
+
+```bash
+ruff format --check .
+ruff check .
+mypy --platform linux .
+mypy --platform win32 .
+pytest -vv --tb=short
+```
+
+## Pull Request Workflow
+
+1. Create a focused branch from `main` (e.g., `fix/...`, `feat/...`, `docs/...`, `refactor/...`).
+2. Keep changes scoped to a single concern and add or update unit tests for any behavioral change.
+3. Avoid depending on the real `config.json` or live host hardware in unit tests; use isolated temporary fixtures and mocks.
+4. Open a pull request describing **what** changed, **why**, and **how it was tested**.
+
+## Coding Conventions
+
+- Maintain full type annotations compatible with `mypy --strict` on both Linux and Windows (`--platform linux` and `--platform win32`).
+- Use `logging` instead of silent `except Exception: pass` blocks.
+- Keep the web UI offline-capable: do not add runtime external CDN scripts or render untrusted/config strings with `innerHTML`.
+
+## Security Reports
+
+Do not open public issues for security vulnerabilities. Follow the reporting guidance in [SECURITY.md](SECURITY.md).
