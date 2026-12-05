@@ -321,7 +321,7 @@ async def trigger_button(button_id: str) -> ExecutionResult:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except Exception as exc:
         logger.exception("Failed executing button '%s'", button_id)
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise HTTPException(status_code=500, detail="Internal action execution error") from exc
 
 
 @app.post("/api/language/cycle", dependencies=[Depends(require_csrf_and_auth)])

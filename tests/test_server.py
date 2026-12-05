@@ -284,3 +284,11 @@ def test_hardware_audio_media_and_language_commands(client: TestClient) -> None:
     lang_res = client.post("/api/language/cycle", headers=AUTH_HEADERS)
     assert lang_res.status_code == 200
     assert lang_res.json()["language"]["current"] == "HE"
+
+
+@patch("registry.execute_action", side_effect=RuntimeError("sensitive-internal-detail"))
+def test_trigger_unexpected_error_hides_internal_details(_: MagicMock, client: TestClient) -> None:
+    res = client.post("/api/trigger/open_docs", headers=AUTH_HEADERS)
+    assert res.status_code == 500
+    assert res.json()["detail"] == "Internal action execution error"
+    assert "sensitive-internal-detail" not in res.text
