@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, cast
 from urllib.parse import urlparse
 
-from models import ALLOWED_URL_SCHEMES, ActionType, ButtonConfig
+from pocket_deck.models import ALLOWED_URL_SCHEMES, ActionType, ButtonConfig
 
 logger = logging.getLogger(__name__)
 

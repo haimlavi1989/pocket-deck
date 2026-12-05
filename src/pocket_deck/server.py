@@ -1,11 +1,12 @@
 import asyncio
+import atexit
 import json
 import logging
 import os
 import socket
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager, suppress
-from importlib.metadata import PackageNotFoundError, version
+from contextlib import ExitStack, asynccontextmanager, suppress
+from importlib.resources import as_file, files
 from pathlib import Path
 from typing import Any
 
@@ -13,19 +14,24 @@ from fastapi import Depends, FastAPI, HTTPException, WebSocket, WebSocketDisconn
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from audio_manager import AudioController
-from context_monitor import SystemContextMonitor
-from language_manager import LanguageController
-from media_manager import MediaController
-from models import DeckConfig, ExecutionResult
-from registry import CommandRegistry
-from security import (
+from pocket_deck import __version__
+from pocket_deck.audio_manager import AudioController
+from pocket_deck.context_monitor import SystemContextMonitor
+from pocket_deck.language_manager import LanguageController
+from pocket_deck.media_manager import MediaController
+from pocket_deck.models import DeckConfig, ExecutionResult
+from pocket_deck.paths import resolve_config_path
+from pocket_deck.registry import CommandRegistry
+from pocket_deck.security import (
+    WILDCARD_HOSTS,
     authenticate_websocket,
+    detect_listen_host,
     detect_listen_port,
     get_or_create_token,
     print_pairing_banner,
     require_auth,
     require_csrf_and_auth,
+    resolve_pairing_host,
 )
 
 logging.basicConfig(
@@ -33,15 +39,13 @@ logging.basicConfig(
     format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
 )
 logger = logging.getLogger("pocket_deck.server")
+APP_VERSION: str = __version__
 
-try:
-    APP_VERSION = version("pocket-deck")
-except PackageNotFoundError:
-    APP_VERSION = "3.2.0"
 
-BASE_DIR = Path(__file__).parent
-CONFIG_PATH = BASE_DIR / "config.json"
-STATIC_DIR = BASE_DIR / "static"
+_resource_stack = ExitStack()
+atexit.register(_resource_stack.close)
+CONFIG_PATH = resolve_config_path()
+STATIC_DIR: Path = _resource_stack.enter_context(as_file(files("pocket_deck").joinpath("static")))
 WS_SEND_TIMEOUT_SEC = 1.0
 
 audio = AudioController()
@@ -51,6 +55,7 @@ language = LanguageController()
 commands = CommandRegistry(language_ctrl=language)
 clients: set[WebSocket] = set()
 _config_cache: tuple[Path, int, int, DeckConfig] | None = None
+_default_config_cache: DeckConfig | None = None
 
 state: dict[str, Any] = {
     "version": APP_VERSION,
@@ -68,7 +73,14 @@ state: dict[str, Any] = {
 
 
 def load_config(*, fallback_to_cache: bool = False) -> DeckConfig:
-    global _config_cache
+    global _config_cache, _default_config_cache
+    if not CONFIG_PATH.exists():
+        if _default_config_cache is None:
+            raw_default = (
+                files("pocket_deck").joinpath("default_config.json").read_text(encoding="utf-8")
+            )
+            _default_config_cache = DeckConfig.model_validate(json.loads(raw_default))
+        return _default_config_cache
     try:
         stat = CONFIG_PATH.stat()
         if (
@@ -242,6 +254,26 @@ async def system_monitor_loop() -> None:
             logger.exception("Unhandled error during system monitor tick")
 
 
+def _warn_if_legacy_cwd_config_ignored() -> None:
+    legacy_path = Path("config.json")
+    if not legacy_path.is_file():
+        return
+    try:
+        resolved_legacy = legacy_path.resolve()
+        if resolved_legacy == CONFIG_PATH.resolve():
+            return
+    except OSError:
+        return
+    logger.warning(
+        "Found legacy %s in CWD, but active config path is %s. "
+        "Pass --config %s or move the file to %s to use it.",
+        resolved_legacy,
+        CONFIG_PATH,
+        resolved_legacy,
+        CONFIG_PATH,
+    )
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     try:
@@ -249,6 +281,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     except ValueError as exc:
         logger.error("Startup aborted due to invalid token configuration: %s", exc)
         raise
+    _warn_if_legacy_cwd_config_ignored()
     config = load_config()
     state["audio"] = await asyncio.to_thread(audio.get_state)
     state["media"] = await media.get_state()
@@ -257,8 +290,11 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     fg = await asyncio.to_thread(monitor.get_foreground_app)
     _apply_foreground_context(config, fg)
 
+    bind_host = detect_listen_host()
+    lan_ip = get_local_ip() if bind_host in WILDCARD_HOSTS else ""
+    display_host = resolve_pairing_host(bind_host, lan_ip)
     port = detect_listen_port()
-    print_pairing_banner(get_local_ip(), port=port, version=APP_VERSION)
+    print_pairing_banner(display_host, port=port, version=APP_VERSION)
     task = asyncio.create_task(system_monitor_loop())
     try:
         yield

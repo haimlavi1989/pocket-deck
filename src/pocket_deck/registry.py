@@ -1,9 +1,9 @@
 import asyncio
 from collections.abc import Awaitable, Callable
 
-from actions import execute_action
-from language_manager import LanguageController
-from models import ButtonConfig, DeckConfig, ExecutionResult
+from pocket_deck.actions import execute_action
+from pocket_deck.language_manager import LanguageController
+from pocket_deck.models import ButtonConfig, DeckConfig, ExecutionResult
 
 BuiltinHandler = Callable[[], Awaitable[ExecutionResult]]
 

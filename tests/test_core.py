@@ -8,9 +8,8 @@ import pytest
 from fastapi import HTTPException, Request
 from pydantic import ValidationError
 
-import actions
-import security
-from models import ButtonConfig, DeckConfig
+from pocket_deck import actions, security
+from pocket_deck.models import ButtonConfig, DeckConfig
 
 # --- models.py ---
 
@@ -150,8 +149,8 @@ def test_hotkey_rejects_invalid_payload() -> None:
         actions._run_hotkey("ctrl+c")
 
 
-@patch("actions.time.sleep")
-@patch("actions._open_url")
+@patch("pocket_deck.actions.time.sleep")
+@patch("pocket_deck.actions._open_url")
 def test_macro_executes_targets_and_aggregates_errors(
     mock_open_url: MagicMock, mock_sleep: MagicMock
 ) -> None:
@@ -202,7 +201,7 @@ def test_failed_auth_and_csrf_attempts_logged_without_token_leak(
     monkeypatch.setenv("POCKET_DECK_TOKEN", valid_token)
     req = Request({"type": "http", "client": ("192.168.1.50", 12345)})
 
-    with caplog.at_level(logging.WARNING, logger="security"):
+    with caplog.at_level(logging.WARNING, logger="pocket_deck.security"):
         with pytest.raises(HTTPException) as auth_exc:
             security.require_auth(req, f"Bearer {bad_token}")
         assert auth_exc.value.status_code == 401
