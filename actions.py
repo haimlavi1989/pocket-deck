@@ -1,4 +1,5 @@
 import ctypes
+import logging
 import os
 import platform
 import shutil
@@ -7,8 +8,11 @@ import time
 import webbrowser
 from pathlib import Path
 from typing import Any, cast
+from urllib.parse import urlparse
 
-from models import ActionType, ButtonConfig
+from models import ALLOWED_URL_SCHEMES, ActionType, ButtonConfig
+
+logger = logging.getLogger(__name__)
 
 OS_NAME = platform.system().lower()
 
@@ -99,12 +103,19 @@ def _run_hotkey(payload: Any) -> None:
 
 
 def _open_url(payload: Any) -> None:
-    if not isinstance(payload, str):
-        raise ValueError("URL payload must be a string")
+    if not isinstance(payload, str) or not payload.strip():
+        raise ValueError("URL payload must be a non-empty string")
+    url = payload.strip()
+    parsed = urlparse(url)
+    scheme = parsed.scheme.lower()
+    if scheme not in ALLOWED_URL_SCHEMES:
+        raise ValueError(f"Disallowed URL scheme: {scheme or 'none'}")
+    if scheme in {"http", "https"} and not parsed.netloc:
+        raise ValueError("HTTP(S) URL must include a host")
     if OS_NAME == "windows":
-        cast(Any, os).startfile(payload)
+        cast(Any, os).startfile(url)
         return
-    webbrowser.open(payload)
+    webbrowser.open(url)
 
 
 def _open_windows_terminal() -> None:
@@ -118,7 +129,7 @@ def _open_windows_terminal() -> None:
             subprocess.Popen([wt_bin], creationflags=creation_flags)
             return
         except OSError:
-            pass
+            logger.debug("Failed launching Windows Terminal via %s", wt_bin, exc_info=True)
 
     for shell in ("pwsh.exe", "powershell.exe", "cmd.exe"):
         shell_bin = shutil.which(shell)

@@ -1,23 +1,70 @@
+import asyncio
+import json
 from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from fastapi import WebSocket
 from fastapi.testclient import TestClient
-from pydantic import ValidationError
 from starlette.websockets import WebSocketDisconnect
 
 import server
-from models import DeckConfig
 
-TEST_TOKEN = "principal-engineer-secret-token-32bytes"
+TEST_TOKEN = "local-unit-test-token-value"
 AUTH_HEADERS = {
     "Authorization": f"Bearer {TEST_TOKEN}",
     "X-PocketDeck-Client": "1",
 }
 
+FIXTURE_CONFIG: dict[str, Any] = {
+    "grid": {"cols": 4, "rows": 3},
+    "audio_bar": [
+        {
+            "id": "vol_mute",
+            "label": "Mute",
+            "icon": "volume-x",
+            "type": "hotkey",
+            "payload": ["volumemute"],
+        }
+    ],
+    "buttons": [
+        {
+            "id": "open_docs",
+            "label": "Docs",
+            "sublabel": "WEB",
+            "icon": "book-open",
+            "color": "#38bdf8",
+            "type": "url",
+            "payload": "https://example.com",
+        }
+    ],
+    "profiles": {
+        "cursor": {
+            "label": "CURSOR",
+            "match_processes": ["cursor.exe"],
+            "preferred_language": "en",
+            "buttons": [
+                {
+                    "id": "ide_palette",
+                    "label": "Palette",
+                    "icon": "command",
+                    "color": "#10b981",
+                    "type": "hotkey",
+                    "payload": ["ctrl", "shift", "p"],
+                }
+            ],
+        }
+    },
+}
+
 
 @pytest.fixture(scope="module", autouse=True)
-def _mock_hardware_backends() -> Iterator[None]:
+def _isolate_server_environment(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
+    cfg_path = tmp_path_factory.mktemp("cfg") / "config.json"
+    cfg_path.write_text(json.dumps(FIXTURE_CONFIG), encoding="utf-8")
+
     mock_audio = MagicMock()
     mock_audio.get_state.return_value = {
         "volume": 65,
@@ -84,6 +131,8 @@ def _mock_hardware_backends() -> Iterator[None]:
 
     with pytest.MonkeyPatch.context() as mp:
         mp.setenv("POCKET_DECK_TOKEN", TEST_TOKEN)
+        mp.setattr(server, "CONFIG_PATH", cfg_path)
+        mp.setattr(server, "_config_cache", None)
         mp.setattr(server, "audio", mock_audio)
         mp.setattr(server, "media", mock_media)
         mp.setattr(server, "monitor", mock_monitor)
@@ -100,12 +149,12 @@ def client() -> Iterator[TestClient]:
 def test_unauthenticated_requests_rejected(client: TestClient) -> None:
     assert client.get("/api/config").status_code == 401
     assert client.get("/api/state").status_code == 401
-    assert client.post("/api/trigger/open_gemini").status_code == 401
+    assert client.post("/api/trigger/open_docs").status_code == 401
 
 
 def test_csrf_header_enforced_on_mutations(client: TestClient) -> None:
     bearer_only = {"Authorization": f"Bearer {TEST_TOKEN}"}
-    res = client.post("/api/trigger/open_gemini", headers=bearer_only)
+    res = client.post("/api/trigger/open_docs", headers=bearer_only)
     assert res.status_code == 403
 
 
@@ -113,44 +162,18 @@ def test_authenticated_config_state_and_telemetry(client: TestClient) -> None:
     cfg_res = client.get("/api/config", headers=AUTH_HEADERS)
     assert cfg_res.status_code == 200
     cfg_body = cfg_res.json()
-    assert len(cfg_body["buttons"]) == 20
+    assert [b["id"] for b in cfg_body["buttons"]] == ["open_docs"]
     assert "cursor" in cfg_body["profiles"]
 
     state_res = client.get("/api/state", headers=AUTH_HEADERS)
     assert state_res.status_code == 200
     st = state_res.json()
-    assert "audio" in st
-    assert "media" in st
-    assert st["telemetry"]["cpu_percent"] == 18
-    assert st["telemetry"]["ram_percent"] == 44
-    assert "active_profile" in st["context"]
+    assert st["version"] == server.APP_VERSION
+    assert st["telemetry"] == {"cpu_percent": 18, "ram_percent": 44}
+    assert st["language"]["current"] == "EN"
 
 
-def test_profile_matching_and_manual_override(client: TestClient) -> None:
-    cfg = DeckConfig.model_validate(
-        {
-            "buttons": [
-                {"id": "b1", "label": "Home", "type": "url", "payload": "https://example.com"}
-            ],
-            "profiles": {
-                "ide": {
-                    "label": "IDE",
-                    "match_processes": ["cursor.exe"],
-                    "buttons": [
-                        {
-                            "id": "b2",
-                            "label": "Palette",
-                            "type": "hotkey",
-                            "payload": ["ctrl", "shift", "p"],
-                        }
-                    ],
-                }
-            },
-        }
-    )
-    assert cfg.resolve_profile_id("Cursor.exe", "server.py - Cursor") == "ide"
-    assert cfg.resolve_profile_id("notepad.exe", "notes.txt") == "default"
-
+def test_profile_manual_override_and_invalid_profile(client: TestClient) -> None:
     pin_res = client.post("/api/context/profile/cursor", headers=AUTH_HEADERS)
     assert pin_res.status_code == 200
     assert pin_res.json()["context"]["mode"] == "manual"
@@ -162,6 +185,67 @@ def test_profile_matching_and_manual_override(client: TestClient) -> None:
 
     bad_res = client.post("/api/context/profile/unknown_app", headers=AUTH_HEADERS)
     assert bad_res.status_code == 404
+
+
+def test_manual_pin_not_overwritten_by_foreground_poll() -> None:
+    cfg = server.load_config()
+    prev_ctx = dict(server.state["context"])
+    try:
+        server.state["context"].update({"mode": "manual", "active_profile": "default"})
+        _, pref_lang = server._apply_foreground_context(
+            cfg, {"process": "cursor.exe", "title": "server.py"}
+        )
+        assert server.state["context"]["mode"] == "manual"
+        assert server.state["context"]["active_profile"] == "default"
+        assert pref_lang is None
+    finally:
+        server.state["context"].clear()
+        server.state["context"].update(prev_ctx)
+
+
+def test_config_reload_keeps_cache_when_file_corrupted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    temp_cfg = tmp_path / "config.json"
+    temp_cfg.write_text(json.dumps(FIXTURE_CONFIG), encoding="utf-8")
+    monkeypatch.setattr(server, "CONFIG_PATH", temp_cfg)
+    monkeypatch.setattr(server, "_config_cache", None)
+
+    loaded = server.load_config(fallback_to_cache=True)
+    assert loaded.buttons[0].id == "open_docs"
+
+    temp_cfg.write_text("{broken-json", encoding="utf-8")
+    fallback = server.load_config(fallback_to_cache=True)
+    assert fallback.buttons[0].id == "open_docs"
+
+    with pytest.raises(json.JSONDecodeError):
+        server.load_config(fallback_to_cache=False)
+
+
+def test_broadcast_drops_slow_client_without_blocking_fast_client(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(server, "WS_SEND_TIMEOUT_SEC", 0.05)
+
+    fast_ws = MagicMock(spec=WebSocket)
+    fast_ws.send_text = AsyncMock(return_value=None)
+
+    async def slow_send(_: str) -> None:
+        await asyncio.sleep(0.3)
+
+    slow_ws = MagicMock(spec=WebSocket)
+    slow_ws.send_text = AsyncMock(side_effect=slow_send)
+
+    server.clients.add(fast_ws)
+    server.clients.add(slow_ws)
+    try:
+        asyncio.run(server.broadcast_state())
+        assert fast_ws.send_text.await_count == 1
+        assert fast_ws in server.clients
+        assert slow_ws not in server.clients
+    finally:
+        server.clients.discard(fast_ws)
+        server.clients.discard(slow_ws)
 
 
 def test_websocket_authentication(client: TestClient) -> None:
@@ -182,47 +266,21 @@ def test_unknown_button_404(client: TestClient) -> None:
 
 @patch("registry.execute_action")
 def test_valid_button_dispatched(mock_exec: MagicMock, client: TestClient) -> None:
-    res = client.post("/api/trigger/open_gemini", headers=AUTH_HEADERS)
+    res = client.post("/api/trigger/open_docs", headers=AUTH_HEADERS)
     assert res.status_code == 200
     mock_exec.assert_called_once()
 
 
-def test_hardware_audio_and_media_commands(client: TestClient) -> None:
+def test_hardware_audio_media_and_language_commands(client: TestClient) -> None:
     vol_res = client.post("/api/volume/42", headers=AUTH_HEADERS)
     assert vol_res.status_code == 200
     assert vol_res.json()["audio"]["volume"] == 42
 
+    assert client.post("/api/volume/150", headers=AUTH_HEADERS).status_code == 400
     assert client.post("/api/audio/mic-mute", headers=AUTH_HEADERS).status_code == 200
     assert client.post("/api/audio/switch-output", headers=AUTH_HEADERS).status_code == 200
     assert client.post("/api/trigger/media_play", headers=AUTH_HEADERS).status_code == 200
 
-
-def test_pydantic_rejects_invalid_color_and_cyclic_macros() -> None:
-    with pytest.raises(ValidationError):
-        DeckConfig.model_validate(
-            {
-                "buttons": [
-                    {
-                        "id": "bad_color",
-                        "label": "Test",
-                        "color": "not-a-hex",
-                        "type": "url",
-                        "payload": "https://example.com",
-                    }
-                ]
-            }
-        )
-
-    with pytest.raises(ValidationError):
-        DeckConfig.model_validate(
-            {
-                "buttons": [
-                    {"id": "macro_a", "label": "A", "type": "macro", "payload": ["macro_b"]},
-                    {"id": "macro_b", "label": "B", "type": "macro", "payload": ["macro_a"]},
-                ]
-            }
-        )
-def test_language_cycle_endpoint(client: TestClient) -> None:
-    res = client.post("/api/language/cycle", headers=AUTH_HEADERS)
-    assert res.status_code == 200
-    assert res.json()["language"]["current"] == "HE"        
+    lang_res = client.post("/api/language/cycle", headers=AUTH_HEADERS)
+    assert lang_res.status_code == 200
+    assert lang_res.json()["language"]["current"] == "HE"

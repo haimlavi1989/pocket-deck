@@ -1,0 +1,172 @@
+import sys
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+import pytest
+from pydantic import ValidationError
+
+import actions
+import security
+from models import ButtonConfig, DeckConfig
+
+# --- models.py ---
+
+
+@pytest.mark.parametrize(
+    "bad_url",
+    [
+        "file:///C:/Windows/win.ini",
+        "javascript:alert(1)",
+        "C:\\Windows\\System32\\cmd.exe",
+        "https://",
+        "ms-settings:",
+    ],
+)
+def test_models_reject_disallowed_url_schemes(bad_url: str) -> None:
+    with pytest.raises(ValidationError):
+        ButtonConfig.model_validate(
+            {"id": "bad_url", "label": "Bad", "type": "url", "payload": bad_url}
+        )
+
+
+def test_models_accept_valid_http_and_ms_settings() -> None:
+    web = ButtonConfig.model_validate(
+        {"id": "web", "label": "Web", "type": "url", "payload": "https://github.com"}
+    )
+    settings = ButtonConfig.model_validate(
+        {"id": "disp", "label": "Disp", "type": "url", "payload": "ms-settings:display"}
+    )
+    assert web.payload == "https://github.com"
+    assert settings.payload == "ms-settings:display"
+
+
+def test_models_reject_duplicates_reserved_profile_and_cycles() -> None:
+    with pytest.raises(ValidationError):
+        DeckConfig.model_validate(
+            {
+                "buttons": [
+                    {"id": "dup", "label": "A", "type": "url", "payload": "https://a.test"}
+                ],
+                "profiles": {
+                    "ide": {
+                        "label": "IDE",
+                        "buttons": [
+                            {"id": "dup", "label": "B", "type": "url", "payload": "https://b.test"}
+                        ],
+                    }
+                },
+            }
+        )
+
+    with pytest.raises(ValidationError):
+        DeckConfig.model_validate({"profiles": {"default": {"label": "DEFAULT", "buttons": []}}})
+
+    with pytest.raises(ValidationError):
+        DeckConfig.model_validate(
+            {
+                "buttons": [
+                    {"id": "m1", "label": "A", "type": "macro", "payload": ["m2"]},
+                    {"id": "m2", "label": "B", "type": "macro", "payload": ["m1"]},
+                ]
+            }
+        )
+
+    with pytest.raises(ValidationError):
+        DeckConfig.model_validate(
+            {"buttons": [{"id": "m1", "label": "A", "type": "macro", "payload": ["missing_id"]}]}
+        )
+
+
+def test_models_profile_resolution_and_language_validation() -> None:
+    cfg = DeckConfig.model_validate(
+        {
+            "buttons": [{"id": "lang", "label": "Lang", "type": "language", "payload": "en"}],
+            "profiles": {
+                "ide": {
+                    "label": "IDE",
+                    "match_processes": ["cursor.exe"],
+                    "preferred_language": "en",
+                    "buttons": [],
+                }
+            },
+        }
+    )
+    assert cfg.resolve_profile_id("Cursor.exe", "main.py") == "ide"
+    assert cfg.resolve_profile_id("notepad.exe", "notes.txt") == "default"
+
+    with pytest.raises(ValidationError):
+        ButtonConfig.model_validate(
+            {"id": "bad_lang", "label": "L", "type": "language", "payload": ["en"]}
+        )
+
+
+# --- security.py ---
+
+
+def test_token_generation_persistence_and_verification(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    token_file = tmp_path / ".pocket_deck_token"
+    monkeypatch.delenv("POCKET_DECK_TOKEN", raising=False)
+    monkeypatch.setattr(security, "TOKEN_FILE", token_file)
+
+    created = security.get_or_create_token()
+    assert len(created) >= 32
+    assert token_file.exists()
+    assert security.get_or_create_token() == created
+    assert security.verify_token(created) is True
+    assert security.verify_token("wrong") is False
+    assert security.verify_token("") is False
+
+
+def test_detect_listen_port_from_env_and_cli(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("POCKET_DECK_PORT", raising=False)
+    monkeypatch.setattr(sys, "argv", ["uvicorn", "server:app", "--port", "9010"])
+    assert security.detect_listen_port() == 9010
+
+    monkeypatch.setattr(sys, "argv", ["uvicorn", "server:app", "--port=9020"])
+    assert security.detect_listen_port() == 9020
+
+    monkeypatch.setenv("POCKET_DECK_PORT", "9030")
+    assert security.detect_listen_port() == 9030
+
+
+# --- actions.py ---
+
+
+def test_open_url_blocks_disallowed_schemes() -> None:
+    with pytest.raises(ValueError, match="Disallowed URL scheme"):
+        actions._open_url("file:///etc/passwd")
+
+    with pytest.raises(ValueError, match="Disallowed URL scheme"):
+        actions._open_url("javascript:alert(1)")
+
+
+def test_hotkey_rejects_invalid_payload() -> None:
+    with pytest.raises(ValueError, match="list of key names"):
+        actions._run_hotkey("ctrl+c")
+
+
+@patch("actions.time.sleep")
+@patch("actions._open_url")
+def test_macro_executes_targets_and_aggregates_errors(
+    mock_open_url: MagicMock, mock_sleep: MagicMock
+) -> None:
+    registry = {
+        "ok_btn": ButtonConfig(id="ok_btn", label="OK", type="url", payload="https://example.com"),
+        "fail_btn": ButtonConfig(
+            id="fail_btn", label="Fail", type="url", payload="https://fail.example"
+        ),
+    }
+
+    def side_effect(url: str) -> None:
+        if "fail" in url:
+            raise OSError("boom")
+
+    mock_open_url.side_effect = side_effect
+
+    with pytest.raises(RuntimeError, match="fail_btn: boom"):
+        actions.execute_action("macro", ["ok_btn", "fail_btn"], registry)
+
+    assert mock_open_url.call_count == 2
+    assert mock_sleep.call_count == 2

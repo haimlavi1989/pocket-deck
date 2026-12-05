@@ -1,8 +1,10 @@
 from typing import Any, Literal
+from urllib.parse import urlparse
 
 from pydantic import BaseModel, Field, model_validator
 
 ActionType = Literal["hotkey", "url", "app", "lock", "macro", "language"]
+ALLOWED_URL_SCHEMES = frozenset({"http", "https", "ms-settings"})
 
 
 class GridConfig(BaseModel):
@@ -23,8 +25,19 @@ class ButtonConfig(BaseModel):
     def validate_payload_shape(self) -> "ButtonConfig":
         if self.type in {"hotkey", "macro"} and not isinstance(self.payload, list):
             raise ValueError(f"Button '{self.id}' of type '{self.type}' requires a list payload")
-        if self.type == "url" and (not isinstance(self.payload, str) or not self.payload.strip()):
-            raise ValueError(f"Button '{self.id}' of type 'url' requires a non-empty string")
+        if self.type == "url":
+            if not isinstance(self.payload, str) or not self.payload.strip():
+                raise ValueError(f"Button '{self.id}' of type 'url' requires a non-empty string")
+            parsed = urlparse(self.payload.strip())
+            scheme = parsed.scheme.lower()
+            if scheme not in ALLOWED_URL_SCHEMES:
+                raise ValueError(
+                    f"Button '{self.id}' uses disallowed URL scheme '{scheme or 'none'}'"
+                )
+            if scheme in {"http", "https"} and not parsed.netloc:
+                raise ValueError(f"Button '{self.id}' requires a valid host in URL")
+            if scheme == "ms-settings" and not parsed.path:
+                raise ValueError(f"Button '{self.id}' requires a target in ms-settings URI")
         if self.type == "app" and not isinstance(self.payload, (str, dict)):
             raise ValueError(f"Button '{self.id}' of type 'app' requires a string or OS map")
         if (

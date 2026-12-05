@@ -1,8 +1,11 @@
 import asyncio
 import json
+import logging
+import os
 import socket
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any
 
@@ -18,14 +21,27 @@ from models import DeckConfig, ExecutionResult
 from registry import CommandRegistry
 from security import (
     authenticate_websocket,
+    detect_listen_port,
     print_pairing_banner,
     require_auth,
     require_csrf_and_auth,
 )
 
+logging.basicConfig(
+    level=os.getenv("POCKET_DECK_LOG_LEVEL", "INFO").upper(),
+    format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
+)
+logger = logging.getLogger("pocket_deck.server")
+
+try:
+    APP_VERSION = version("pocket-deck")
+except PackageNotFoundError:
+    APP_VERSION = "3.2.0"
+
 BASE_DIR = Path(__file__).parent
 CONFIG_PATH = BASE_DIR / "config.json"
 STATIC_DIR = BASE_DIR / "static"
+WS_SEND_TIMEOUT_SEC = 1.0
 
 audio = AudioController()
 media = MediaController()
@@ -33,7 +49,10 @@ monitor = SystemContextMonitor()
 language = LanguageController()
 commands = CommandRegistry(language_ctrl=language)
 clients: set[WebSocket] = set()
+_config_cache: tuple[Path, int, int, DeckConfig] | None = None
+
 state: dict[str, Any] = {
+    "version": APP_VERSION,
     "audio": {},
     "media": {},
     "language": {"current": "EN", "layouts": ["EN"]},
@@ -47,9 +66,26 @@ state: dict[str, Any] = {
 }
 
 
-def load_config() -> DeckConfig:
-    raw = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
-    return DeckConfig.model_validate(raw)
+def load_config(*, fallback_to_cache: bool = False) -> DeckConfig:
+    global _config_cache
+    try:
+        stat = CONFIG_PATH.stat()
+        if (
+            _config_cache is not None
+            and _config_cache[0] == CONFIG_PATH
+            and _config_cache[1] == stat.st_mtime_ns
+            and _config_cache[2] == stat.st_size
+        ):
+            return _config_cache[3]
+        raw = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+        cfg = DeckConfig.model_validate(raw)
+        _config_cache = (CONFIG_PATH, stat.st_mtime_ns, stat.st_size, cfg)
+        return cfg
+    except Exception:
+        if fallback_to_cache and _config_cache is not None and _config_cache[0] == CONFIG_PATH:
+            logger.warning("Invalid config.json during reload; keeping last valid config")
+            return _config_cache[3]
+        raise
 
 
 def get_local_ip() -> str:
@@ -58,21 +94,30 @@ def get_local_ip() -> str:
             s.connect(("8.8.8.8", 80))
             return str(s.getsockname()[0])
     except OSError:
+        logger.debug("Could not determine LAN IP; falling back to loopback", exc_info=True)
         return "127.0.0.1"
+
+
+async def _send_client(ws: WebSocket, payload: str) -> WebSocket | None:
+    try:
+        await asyncio.wait_for(ws.send_text(payload), timeout=WS_SEND_TIMEOUT_SEC)
+        return None
+    except Exception:
+        logger.debug("Dropping slow or closed WebSocket client", exc_info=True)
+        return ws
 
 
 async def broadcast_state() -> None:
     if not clients:
         return
     payload = json.dumps({"type": "state", "data": state})
-    stale: list[WebSocket] = []
-    for ws in list(clients):
-        try:
-            await ws.send_text(payload)
-        except Exception:
-            stale.append(ws)
-    for ws in stale:
-        clients.discard(ws)
+    results = await asyncio.gather(
+        *(_send_client(ws, payload) for ws in list(clients)),
+        return_exceptions=True,
+    )
+    for result in results:
+        if isinstance(result, WebSocket):
+            clients.discard(result)
 
 
 # --- Built-in Hardware, Media & Language Commands ---
@@ -127,57 +172,73 @@ async def _cmd_lang_cycle() -> ExecutionResult:
     return ExecutionResult(triggered="lang_cycle", language=state["language"])
 
 
-def _sync_context_snapshot(config: DeckConfig) -> dict[str, str]:
-    fg = monitor.get_foreground_app()
-    current_ctx: dict[str, str] = dict(state["context"])
-    current_ctx["process"] = fg["process"]
-    current_ctx["title"] = fg["title"]
+def _apply_foreground_context(config: DeckConfig, fg: dict[str, str]) -> tuple[bool, str | None]:
+    """Update state['context'] atomically on the event loop without overwriting manual pins."""
+    ctx: dict[str, str] = state["context"]
+    prev_profile = str(ctx.get("active_profile", "default"))
+    changed = False
 
-    if current_ctx.get("mode", "auto") == "auto":
-        current_ctx["active_profile"] = config.resolve_profile_id(fg["process"], fg["title"])
-    return current_ctx
+    if ctx.get("process") != fg["process"] or ctx.get("title") != fg["title"]:
+        ctx["process"] = fg["process"]
+        ctx["title"] = fg["title"]
+        changed = True
+
+    pref_lang: str | None = None
+    if ctx.get("mode", "auto") == "auto":
+        resolved = config.resolve_profile_id(fg["process"], fg["title"])
+        if resolved != prev_profile:
+            ctx["active_profile"] = resolved
+            changed = True
+            if resolved in config.profiles:
+                pref_lang = config.profiles[resolved].preferred_language
+
+    return changed, pref_lang
+
+
+async def _poll_system_once() -> None:
+    changed = False
+
+    new_audio = await asyncio.to_thread(audio.get_state)
+    if new_audio != state["audio"]:
+        state["audio"] = new_audio
+        changed = True
+
+    new_media = await media.get_state()
+    if new_media != state["media"]:
+        state["media"] = new_media
+        changed = True
+
+    new_telemetry = await asyncio.to_thread(monitor.get_telemetry)
+    if new_telemetry != state["telemetry"]:
+        state["telemetry"] = new_telemetry
+        changed = True
+
+    config = load_config(fallback_to_cache=True)
+    fg = await asyncio.to_thread(monitor.get_foreground_app)
+    ctx_changed, pref_lang = _apply_foreground_context(config, fg)
+    if ctx_changed:
+        changed = True
+        if pref_lang:
+            state["language"] = await asyncio.to_thread(language.set_language, pref_lang)
+
+    new_lang = await asyncio.to_thread(language.get_state)
+    if new_lang != state["language"]:
+        state["language"] = new_lang
+        changed = True
+
+    if changed:
+        await broadcast_state()
 
 
 async def system_monitor_loop() -> None:
     while True:
         await asyncio.sleep(0.6)
-        changed = False
-
-        new_audio = await asyncio.to_thread(audio.get_state)
-        if new_audio != state["audio"]:
-            state["audio"] = new_audio
-            changed = True
-
-        new_media = await media.get_state()
-        if new_media != state["media"]:
-            state["media"] = new_media
-            changed = True
-
-        new_telemetry = await asyncio.to_thread(monitor.get_telemetry)
-        if new_telemetry != state["telemetry"]:
-            state["telemetry"] = new_telemetry
-            changed = True
-
-        config = load_config()
-        prev_profile = str(state["context"].get("active_profile", "default"))
-        new_context = await asyncio.to_thread(_sync_context_snapshot, config)
-        if new_context != state["context"]:
-            state["context"] = new_context
-            changed = True
-
-            next_profile = new_context.get("active_profile", "default")
-            if next_profile != prev_profile and next_profile in config.profiles:
-                pref_lang = config.profiles[next_profile].preferred_language
-                if pref_lang:
-                    state["language"] = await asyncio.to_thread(language.set_language, pref_lang)
-
-        new_lang = await asyncio.to_thread(language.get_state)
-        if new_lang != state["language"]:
-            state["language"] = new_lang
-            changed = True
-
-        if changed:
-            await broadcast_state()
+        try:
+            await _poll_system_once()
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("Unhandled error during system monitor tick")
 
 
 @asynccontextmanager
@@ -187,8 +248,11 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     state["media"] = await media.get_state()
     state["language"] = await asyncio.to_thread(language.get_state)
     state["telemetry"] = await asyncio.to_thread(monitor.get_telemetry)
-    state["context"] = await asyncio.to_thread(_sync_context_snapshot, config)
-    print_pairing_banner(get_local_ip(), port=8000)
+    fg = await asyncio.to_thread(monitor.get_foreground_app)
+    _apply_foreground_context(config, fg)
+
+    port = detect_listen_port()
+    print_pairing_banner(get_local_ip(), port=port, version=APP_VERSION)
     task = asyncio.create_task(system_monitor_loop())
     try:
         yield
@@ -198,7 +262,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
             await task
 
 
-app = FastAPI(title="Pocket Deck", version="3.2.0", lifespan=lifespan)
+app = FastAPI(title="Pocket Deck", version=APP_VERSION, lifespan=lifespan)
 
 if STATIC_DIR.exists():
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
@@ -216,12 +280,13 @@ def get_config() -> DeckConfig:
 
 @app.get("/api/state", dependencies=[Depends(require_auth)])
 async def get_state() -> dict[str, Any]:
-    config = load_config()
+    config = load_config(fallback_to_cache=True)
     state["audio"] = await asyncio.to_thread(audio.get_state)
     state["media"] = await media.get_state()
     state["language"] = await asyncio.to_thread(language.get_state)
     state["telemetry"] = await asyncio.to_thread(monitor.get_telemetry)
-    state["context"] = await asyncio.to_thread(_sync_context_snapshot, config)
+    fg = await asyncio.to_thread(monitor.get_foreground_app)
+    _apply_foreground_context(config, fg)
     return state
 
 
@@ -245,7 +310,7 @@ async def websocket_endpoint(ws: WebSocket) -> None:
     dependencies=[Depends(require_csrf_and_auth)],
 )
 async def trigger_button(button_id: str) -> ExecutionResult:
-    config = load_config()
+    config = load_config(fallback_to_cache=True)
     try:
         result = await commands.execute(button_id, config)
         if result.language is not None:
@@ -255,6 +320,7 @@ async def trigger_button(button_id: str) -> ExecutionResult:
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except Exception as exc:
+        logger.exception("Failed executing button '%s'", button_id)
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
@@ -267,10 +333,11 @@ async def cycle_keyboard_language() -> dict[str, Any]:
 
 @app.post("/api/context/profile/{profile_id}", dependencies=[Depends(require_csrf_and_auth)])
 async def set_profile_mode(profile_id: str) -> dict[str, Any]:
-    config = load_config()
+    config = load_config(fallback_to_cache=True)
     if profile_id == "auto":
         state["context"]["mode"] = "auto"
-        state["context"] = await asyncio.to_thread(_sync_context_snapshot, config)
+        fg = await asyncio.to_thread(monitor.get_foreground_app)
+        _apply_foreground_context(config, fg)
     elif profile_id == "default" or profile_id in config.profiles:
         state["context"]["mode"] = "manual"
         state["context"]["active_profile"] = profile_id

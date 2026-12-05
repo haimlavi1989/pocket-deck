@@ -1,9 +1,11 @@
+import logging
 import platform
 import warnings
 from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
 
+logger = logging.getLogger(__name__)
 IS_WINDOWS = platform.system().lower() == "windows"
 
 
@@ -28,6 +30,7 @@ def _com_scope() -> Iterator[None]:
     finally:
         if initialized:
             comtypes.CoUninitialize()
+
 
 def _get_endpoint(device: Any) -> Any:
     if hasattr(device, "EndpointVolume"):
@@ -76,6 +79,7 @@ class AudioController:
                     vol_pct = round(float(endpoint.GetMasterVolumeLevelScalar()) * 100)
                     muted = bool(endpoint.GetMute())
             except Exception:
+                logger.debug("...", exc_info=True)
                 pass
 
             mic_muted = False
@@ -84,6 +88,7 @@ class AudioController:
                 if mic:
                     mic_muted = bool(_get_endpoint(mic).GetMute())
             except Exception:
+                logger.debug("...", exc_info=True)
                 pass
 
             try:
@@ -91,10 +96,9 @@ class AudioController:
                     data_flow=EDataFlow.eRender.value,
                     device_state=DEVICE_STATE.ACTIVE.value,
                 )
-                device_names = [
-                    d.FriendlyName for d in devices if getattr(d, "FriendlyName", None)
-                ]
+                device_names = [d.FriendlyName for d in devices if getattr(d, "FriendlyName", None)]
             except Exception:
+                logger.debug("...", exc_info=True)
                 device_names = [active_name]
 
             return {

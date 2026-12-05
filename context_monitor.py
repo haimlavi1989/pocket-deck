@@ -1,8 +1,11 @@
 import ctypes
+import logging
 import platform
 from typing import Any, cast
 
 import psutil
+
+logger = logging.getLogger(__name__)
 
 IS_WINDOWS = platform.system().lower() == "windows"
 
@@ -46,4 +49,5 @@ class SystemContextMonitor:
 
             return {"process": proc_name, "title": title}
         except Exception:
+            logger.debug("...", exc_info=True)
             return {"process": "", "title": ""}

@@ -1,8 +1,11 @@
 import ctypes
+import logging
 import platform
 import time
 from contextlib import suppress
 from typing import Any, cast
+
+logger = logging.getLogger(__name__)
 
 IS_WINDOWS = platform.system().lower() == "windows"
 VK_MEDIA_NEXT_TRACK = 0xB0
@@ -125,6 +128,7 @@ class MediaController:
                 "has_session": True,
             }
         except Exception:
+            logger.debug("...", exc_info=True)
             return {
                 "is_playing": self._fallback_playing,
                 "status": "playing" if self._fallback_playing else "paused",

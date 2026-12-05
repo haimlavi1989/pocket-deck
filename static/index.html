@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#04060b" />
   <link rel="manifest" href="/static/manifest.json" />
   <title>Pocket Deck</title>
-  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="/static/vendor/lucide.min.js"></script>
   <style>
     :root {
       --bg-void: #04060b;
@@ -433,6 +433,10 @@
     let toastTimer = null;
     let volThrottle = null;
 
+    function safeIconName(name, fallback = "zap") {
+      const clean = String(name || "").trim().toLowerCase();
+      return /^[a-z0-9-]+$/.test(clean) ? clean : fallback;
+    }
     function bootstrapTokenFromUrl() {
       const params = new URLSearchParams(window.location.search);
       const urlToken = params.get("token");
@@ -539,7 +543,9 @@
 
       btn.classList.toggle("is-playing", playing);
       label.textContent = playing ? "Pause" : "Play";
-      iconWrap.innerHTML = `<i data-lucide="${playing ? "pause" : "play"}"></i>`;
+      const icon = document.createElement("i");
+      icon.setAttribute("data-lucide", playing ? "pause" : "play");
+      iconWrap.replaceChildren(icon);
       if (window.lucide) lucide.createIcons();
     }
 
@@ -698,7 +704,7 @@
     function rebuildDeckTabs() {
       totalPages = Math.max(1, Math.ceil(activeButtons.length / (gridCfg.cols * gridCfg.rows)));
       const tabs = document.getElementById("deck-tabs");
-      tabs.innerHTML = "";
+      tabs.replaceChildren();
       for (let i = 0; i < totalPages; i++) {
         const tab = document.createElement("button");
         tab.className = "deck-tab";
@@ -714,7 +720,7 @@
       const slice = activeButtons.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
 
       const grid = document.getElementById("grid");
-      grid.innerHTML = "";
+      grid.replaceChildren();
       grid.style.gridTemplateColumns = `repeat(${gridCfg.cols}, minmax(0, 1fr))`;
       grid.style.gridTemplateRows = `repeat(${gridCfg.rows}, minmax(0, 1fr))`;
 
@@ -726,12 +732,25 @@
         el.style.setProperty("--accent-soft", hexToRgba(accent, 0.16));
         el.style.setProperty("--accent-border", hexToRgba(accent, 0.34));
         el.style.setProperty("--accent-glow", hexToRgba(accent, 0.25));
-        el.innerHTML = `
-          <span class="key-led"></span>
-          <div class="icon-well"><i data-lucide="${b.icon || "zap"}"></i></div>
-          <span class="key-label">${b.label}</span>
-          <span class="key-tag">${b.sublabel || b.type || ""}</span>
-        `;
+
+        const led = document.createElement("span");
+        led.className = "key-led";
+
+        const well = document.createElement("div");
+        well.className = "icon-well";
+        const icon = document.createElement("i");
+        icon.setAttribute("data-lucide", safeIconName(b.icon));
+        well.appendChild(icon);
+
+        const label = document.createElement("span");
+        label.className = "key-label";
+        label.textContent = b.label || "";
+
+        const tag = document.createElement("span");
+        tag.className = "key-tag";
+        tag.textContent = b.sublabel || b.type || "";
+
+        el.replaceChildren(led, well, label, tag);
         el.onclick = () => trigger(b.id, b.label, el);
         grid.appendChild(el);
       });

@@ -1,8 +1,10 @@
 import ctypes
+import logging
 import platform
 import time
 from typing import Any, cast
 
+logger = logging.getLogger(__name__)
 IS_WINDOWS = platform.system().lower() == "windows"
 WM_INPUTLANGCHANGEREQUEST = 0x0050
 LOCALE_SISO639LANGNAME = 0x0059
@@ -207,4 +209,5 @@ class LanguageController:
                     return {"current": wanted, "layouts": codes}
             return {"current": _lang_id_to_iso(active_hkl), "layouts": codes}
         except Exception:
+            logger.warning("...", exc_info=True)
             return self.get_state()
