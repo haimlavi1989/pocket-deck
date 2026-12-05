@@ -1,87 +1,140 @@
-```markdown
 # Pocket Deck
 
-** 
-Turn a smartphone or tablet on your local network into a low-latency, context-aware macro deck and audio/media controller.
-**
+Local-network macro deck and system controller that turns a smartphone or tablet into a low-latency touch console for a desktop workstation.
 
-Pocket Deck pairs a touch-friendly web/PWA console (static/index.html) with a Python FastAPI backend over WebSockets and REST. It synchronizes live system volume, microphone mute state, active output device, Windows media playback state, keyboard layout, CPU/RAM utilization, and foreground application profiles.
+[![CI](https://github.com/haimlavi1989/pocket-deck/actions/workflows/ci.yml/badge.svg)](https://github.com/haimlavi1989/pocket-deck/actions/workflows/ci.yml)
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)
+![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)
 
----
+Pocket Deck pairs a mobile-first web/PWA interface (`static/index.html`) with a Python FastAPI backend over REST and WebSockets. It synchronizes master volume, microphone mute state, active audio output, Windows media transport (SMTC), foreground app profiles, keyboard layout, and CPU/RAM telemetry in real time.
 
-## Features
+<!-- Add a UI screenshot at docs/assets/preview.png and reference it here. -->
 
-Context-Aware Auto-Profiles: Detects the active Windows foreground process (GetForegroundWindow) and switches button layouts for apps such as Cursor/VS Code, browsers, and Windows Terminal, with manual pinning (AUTO / PIN).
+## Platform Support
 
-Two-Way Windows Audio (pycaw): Capacitive vertical volume fader, microphone mute toggle with live state badge, and output device cycling (Speakers / Headphones).
-
-Live Media Transport (Windows SMTC): Reads system playback state via WinRT and toggles Play/Pause and track controls.
-
-Generic OS Keyboard Layout Switcher: Queries installed system keyboard layouts dynamically (GetKeyboardLayoutList + GetLocaleInfoW), displays the active ISO code (EN, HE, etc.), switches layouts via WM_INPUTLANGCHANGEREQUEST, and supports per-profile preferred_language.
-
-Live System Telemetry: Streams CPU and RAM percentages over WebSocket.
-
-Offline LAN UI: Lucide icons are vendored locally in static/vendor/lucide.min.js with no external CDN dependency at runtime.
-
-Local Pairing & Access Controls: Generates a 256-bit local pairing token and terminal QR code, verifying HTTP and WebSocket access with hmac.compare_digest and an anti-CSRF header.
-
----
+| Capability | Windows | macOS | Linux |
+| :--- | :--- | :--- | :--- |
+| Web UI, REST/WebSocket API, URLs, Hotkeys, App Launch | Full | Partial | Partial |
+| Live CPU & RAM Telemetry (`psutil`) | Full | Full | Full |
+| Two-Way Audio (`pycaw`: volume, mic mute, output switch) | Full | Stub / Not yet supported | Stub / Not yet supported |
+| Media Transport (`WinRT SMTC` + `SendInput`) | Full | Stub / Not yet supported | Stub / Not yet supported |
+| Foreground Auto-Profiles (`GetForegroundWindow`) | Full | Stub / Not yet supported | Stub / Not yet supported |
+| Keyboard Layout Switcher (`GetKeyboardLayoutList` / 64-bit HKL) | Full | Stub / Not yet supported | Stub / Not yet supported |
 
 ## Architecture
 
-server.py — FastAPI HTTP/WebSocket layer, mtime-cached config loader, atomic context updates, and parallel state broadcaster.
+```mermaid
+flowchart LR
+    UI["Mobile / Tablet PWA<br/>static/index.html + local Lucide"]
+    API["FastAPI Server<br/>server.py + security.py"]
+    CFG["Config Validator<br/>models.py + mtime cache"]
+    REG["CommandRegistry<br/>registry.py"]
+    ACT["Action Executor<br/>actions.py"]
+    SYS["System Controllers<br/>audio / media / language / monitor"]
 
-security.py — Pairing token lifecycle, constant-time verification, anti-CSRF guard, and listen-port detection.
+    UI <-->|"REST + WebSocket (LAN)"| API
+    API --> CFG
+    API --> REG
+    REG --> ACT
+    API <-->|"0.6s poll & hardware commands"| SYS
+```
 
-models.py — Pydantic v2 schema validation, URL scheme allowlisting, profile matching, and cyclic macro detection.
+### Module Overview
 
-registry.py — CommandRegistry separating built-in hardware commands from user-configured actions.
+- `server.py` — FastAPI routes, WebSocket state broadcasting (parallel with per-client timeout), mtime-cached config reloading, and background monitor loop.
+- `security.py` — Pairing token persistence, `hmac.compare_digest` verification, anti-CSRF header guard, and terminal QR banner.
+- `models.py` — Pydantic v2 schemas, URL scheme allowlisting (`http`, `https`, `ms-settings`), profile matching, and cyclic macro validation.
+- `registry.py` — `CommandRegistry` routing built-in hardware commands and config-defined button actions.
+- `actions.py` — OS-level execution for `hotkey`, `url`, `app`, `lock`, and `macro` actions.
+- `audio_manager.py` — Windows Core Audio (`pycaw`) controller with scoped COM initialization.
+- `media_manager.py` — Windows SMTC (`winrt`) session reader and transport controls.
+- `language_manager.py` — Generic 64-bit HKL keyboard layout inspector and switcher.
+- `context_monitor.py` — Foreground process detection and `psutil` system telemetry.
 
-actions.py — OS action executors (hotkey, url, app, lock, macro).
+## Quick Start
 
-audio_manager.py — Windows Core Audio (pycaw) controller with COM lifecycle scoping.
+1. Clone the repository and create a virtual environment:
 
-media_manager.py — Windows SMTC (winrt) session state and transport controls.
-
-language_manager.py — Generic 64-bit HKL keyboard layout inspector and switcher.
-
-context_monitor.py — Foreground window detection and psutil telemetry.
-
-## Quickstart
 ```bash
-1. Clone & Install
-Clone this repository and install dependencies inside a virtual environment:
-
+git clone https://github.com/haimlavi1989/pocket-deck.git
+cd pocket-deck
 python -m venv .venv
-# Windows PowerShell:
+```
+
+2. Activate the virtual environment and install dependencies:
+
+```powershell
+# Windows PowerShell
 .venv\Scripts\Activate.ps1
-# Linux / macOS:
-# source .venv/bin/activate
-
 pip install -e .
+```
 
+```bash
+# macOS / Linux
+source .venv/bin/activate
+pip install -e .
+```
 
-2. Run & Pair Your Device
-Start the server on your local network:
+3. Start the server on your local network:
+
+```bash
 uvicorn server:app --host 0.0.0.0 --port 8000
+```
 
-3. Scan the QR code printed in the terminal from a device on the same Wi-Fi network, then add the page to the home screen for full-screen PWA mode.
+4. Scan the terminal QR code from a phone or tablet on the same Wi-Fi network, then add the page to your home screen for full-screen PWA mode.
 
-4. Optional silent startup on Windows: run start_silent.vbs (or place a shortcut in shell:startup).
+## Configuration
 
-Security Note
-Pocket Deck is designed for trusted local networks. By default it serves plaintext HTTP on LAN and transmits the pairing token in the initial QR query string and WebSocket handshake. Do not expose port 8000 directly to the public internet; use TLS termination (such as Tailscale or a local HTTPS reverse proxy) if operating on untrusted networks. See SECURITY.md for the full threat model.
+Buttons, grid dimensions, and application profiles are defined in `config.json` and validated with Pydantic v2 on load. Changes to `config.json` are hot-reloaded based on file `mtime`; if a save leaves invalid JSON on disk, the server logs a warning and keeps serving the last valid configuration.
 
+```json
+{
+  "profiles": {
+    "cursor": {
+      "label": "CURSOR",
+      "match_processes": ["cursor.exe", "code.exe"],
+      "preferred_language": "en",
+      "buttons": [
+        {
+          "id": "cmd_palette",
+          "label": "Palette",
+          "icon": "command",
+          "color": "#38bdf8",
+          "type": "hotkey",
+          "payload": ["ctrl", "shift", "p"]
+        }
+      ]
+    }
+  }
+}
+```
 
-Development & Quality Checks
+## Security Model & Scope
 
+Pocket Deck is built for **trusted local networks**:
+
+- **Authentication & CSRF:** Generates a local pairing token stored in `.pocket_deck_token` (gitignored), checks HTTP/WebSocket tokens with `hmac.compare_digest`, and requires `X-PocketDeck-Client: 1` on mutating endpoints.
+- **URL Allowlist:** `url` actions are restricted in both `models.py` and `actions.py` to `http`, `https`, and `ms-settings`.
+- **Offline Frontend:** UI icons are vendored locally in `static/vendor/lucide.min.js` and button labels are rendered via `textContent`.
+- **Transport Limitation:** The server speaks plaintext HTTP/WS on LAN by default so mobile browsers can connect without installing self-signed certificates. Do not expose port `8000` to the public internet; place it behind TLS (e.g., Tailscale or a reverse proxy) on untrusted networks.
+
+See [SECURITY.md](SECURITY.md) for the full threat model and known limitations.
+
+## Development & Quality Checks
+
+```bash
 pip install -e ".[dev]"
 ruff format --check .
 ruff check .
 mypy --platform linux .
 mypy --platform win32 .
 pytest -vv --tb=short
-
-License
-MIT — see LICENSE.
 ```
+
+## Contributing
+
+Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
