@@ -254,6 +254,26 @@ async def system_monitor_loop() -> None:
             logger.exception("Unhandled error during system monitor tick")
 
 
+def _warn_if_legacy_cwd_config_ignored() -> None:
+    legacy_path = Path("config.json")
+    if not legacy_path.is_file():
+        return
+    try:
+        resolved_legacy = legacy_path.resolve()
+        if resolved_legacy == CONFIG_PATH.resolve():
+            return
+    except OSError:
+        return
+    logger.warning(
+        "Found legacy %s in CWD, but active config path is %s. "
+        "Pass --config %s or move the file to %s to use it.",
+        resolved_legacy,
+        CONFIG_PATH,
+        resolved_legacy,
+        CONFIG_PATH,
+    )
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     try:
@@ -261,6 +281,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     except ValueError as exc:
         logger.error("Startup aborted due to invalid token configuration: %s", exc)
         raise
+    _warn_if_legacy_cwd_config_ignored()
     config = load_config()
     state["audio"] = await asyncio.to_thread(audio.get_state)
     state["media"] = await media.get_state()

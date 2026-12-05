@@ -8,7 +8,7 @@ Local-network macro deck and system controller that turns a smartphone or tablet
 
 Pocket Deck pairs a mobile-first web/PWA interface (`src/pocket_deck/static/index.html`) with a Python FastAPI backend over REST and WebSockets. It synchronizes master volume, microphone mute state, active audio output, Windows media transport (SMTC), foreground app profiles, keyboard layout, and CPU/RAM telemetry in real time.
 
-![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)
+<!-- Add a UI screenshot at docs/assets/preview.png and reference it here. -->
 
 ## Platform Support
 
@@ -46,7 +46,7 @@ flowchart LR
 - `cli.py` — `pocket-deck` CLI entry point (`--host`, `--port`, `--config`, `--token-file`).
 - `server.py` — FastAPI routes, parallel WebSocket state broadcaster with per-client timeout, mtime-cached config loader, and background monitor loop.
 - `security.py` — Pairing token persistence, `hmac.compare_digest` verification on UTF-8 bytes, anti-CSRF header guard, and bind-host-aware QR banner.
-- `paths.py` — Persistent per-user runtime paths (`%APPDATA%\pocket-deck` on Windows, `$XDG_CONFIG_HOME/pocket-deck` or `~/.config/pocket-deck` on Linux/macOS) with CLI/env overrides.
+- `paths.py` — Persistent per-user runtime paths (`%APPDATA%\pocket-deck` for config and `%LOCALAPPDATA%\pocket-deck` for the machine-local token on Windows, `$XDG_CONFIG_HOME/pocket-deck` or `~/.config/pocket-deck` on Linux/macOS) with CLI/env overrides.
 - `models.py` — Pydantic v2 schemas, URL scheme allowlisting (`http`, `https`, `ms-settings`), profile matching, and cyclic macro validation.
 - `registry.py` — `CommandRegistry` routing built-in hardware commands and config-defined button actions.
 - `actions.py` — OS-level execution for `hotkey`, `url`, `app`, `lock`, and `macro` actions.
@@ -101,7 +101,7 @@ pocket-deck --host 0.0.0.0 --port 8000
 
 By default, Pocket Deck looks for user runtime files in a persistent per-user directory (independent of your current working directory):
 
-- **Windows:** `%APPDATA%\pocket-deck\config.json` and `%APPDATA%\pocket-deck\.pocket_deck_token`
+- **Windows:** `%APPDATA%\pocket-deck\config.json` and `%LOCALAPPDATA%\pocket-deck\.pocket_deck_token` (non-roaming)
 - **Linux / macOS:** `$XDG_CONFIG_HOME/pocket-deck/` (defaults to `~/.config/pocket-deck/`)
 
 If no user `config.json` exists yet, the server falls back to the bundled `default_config.json`. To create a customizable copy in your user config directory:

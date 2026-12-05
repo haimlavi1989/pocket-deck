@@ -1,3 +1,4 @@
+import logging
 import os
 import sys
 from importlib.resources import files
@@ -38,6 +39,7 @@ def test_user_paths_are_independent_of_cwd(tmp_path: Path, monkeypatch: pytest.M
     monkeypatch.delenv("POCKET_DECK_TOKEN_FILE", raising=False)
     if os.name == "nt":
         monkeypatch.setenv("APPDATA", str(tmp_path / "roaming"))
+        monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
     else:
         monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
 
@@ -56,7 +58,11 @@ def test_user_paths_are_independent_of_cwd(tmp_path: Path, monkeypatch: pytest.M
 
     assert cfg_a == cfg_b
     assert tok_a == tok_b
-    assert cfg_a.parent == tok_a.parent
+    if os.name == "nt":
+        assert cfg_a.parent == tmp_path / "roaming" / "pocket-deck"
+        assert tok_a.parent == tmp_path / "local" / "pocket-deck"
+    else:
+        assert cfg_a.parent == tok_a.parent
 
 
 def test_user_paths_respect_env_overrides(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -111,3 +117,24 @@ def test_cli_parser_and_main_wiring(monkeypatch: pytest.MonkeyPatch) -> None:
     assert os.environ["POCKET_DECK_PORT"] == "9090"
     assert os.environ["POCKET_DECK_CONFIG"] == "my.json"
     assert os.environ["POCKET_DECK_TOKEN_FILE"] == "my.tok"
+
+
+def test_ensure_dir_private_permissions_and_legacy_config_warning(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    private_dir = tmp_path / "pocket-deck"
+    paths.ensure_dir(private_dir, private=True)
+    assert private_dir.is_dir()
+    if os.name != "nt":
+        assert (private_dir.stat().st_mode & 0o777) == 0o700
+
+    legacy = tmp_path / "config.json"
+    legacy.write_text("{}", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(server, "CONFIG_PATH", tmp_path / "other" / "config.json")
+
+    with caplog.at_level(logging.WARNING, logger="pocket_deck.server"):
+        server._warn_if_legacy_cwd_config_ignored()
+
+    assert "Found legacy" in caplog.text
+    assert "--config" in caplog.text

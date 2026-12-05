@@ -8,7 +8,7 @@ from pathlib import Path
 from fastapi import Header, HTTPException, Request, WebSocket, status
 
 from pocket_deck import __version__
-from pocket_deck.paths import resolve_token_file
+from pocket_deck.paths import ensure_dir, resolve_token_file
 
 logger = logging.getLogger(__name__)
 
@@ -19,7 +19,7 @@ WILDCARD_HOSTS = frozenset({"", "0.0.0.0", "::"})
 
 
 def _write_token_file(path: Path, token: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
+    ensure_dir(path.parent, private=True)
     if os.name == "nt":
         path.write_text(token, encoding="utf-8")
         return
