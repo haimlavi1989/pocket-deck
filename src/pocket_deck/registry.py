@@ -8,6 +8,10 @@ from pocket_deck.models import ButtonConfig, DeckConfig, ExecutionResult
 BuiltinHandler = Callable[[], Awaitable[ExecutionResult]]
 
 
+class UnknownButtonError(LookupError):
+    """Raised when a trigger references a button_id not present in the active config."""
+
+
 class CommandRegistry:
     """Dispatches built-in hardware commands and config-backed button actions."""
 
@@ -29,7 +33,7 @@ class CommandRegistry:
         buttons: dict[str, ButtonConfig] = config.all_buttons()
         btn = buttons.get(button_id)
         if btn is None:
-            raise KeyError(f"Unknown button_id: {button_id}")
+            raise UnknownButtonError(f"Unknown button_id: {button_id}")
 
         if btn.type == "language" and self._language is not None:
             if isinstance(btn.payload, str) and btn.payload.lower() not in {"", "next", "cycle"}:

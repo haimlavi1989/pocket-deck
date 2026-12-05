@@ -38,6 +38,11 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Logging level (default: POCKET_DECK_LOG_LEVEL or INFO)",
     )
+    parser.add_argument(
+        "--expose-docs",
+        action="store_true",
+        help="Expose /docs, /redoc, and /openapi.json without authentication (off by default)",
+    )
     return parser
 
 
@@ -89,6 +94,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         token_file=Path(args.token_file).expanduser() if args.token_file else None,
         bind_host=str(args.host),
         port=int(args.port),
+        expose_docs=bool(args.expose_docs),
     )
     app = create_app(settings=settings)
     uvicorn.run(app, host=settings.bind_host, port=settings.port)

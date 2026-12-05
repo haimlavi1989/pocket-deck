@@ -8,8 +8,10 @@ from contextlib import ExitStack, asynccontextmanager, suppress
 from dataclasses import dataclass, field
 from importlib.resources import as_file, files
 from pathlib import Path
+from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi import Path as PathParam
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -30,7 +32,7 @@ from pocket_deck.models import (
     SystemState,
 )
 from pocket_deck.paths import resolve_config_path
-from pocket_deck.registry import CommandRegistry
+from pocket_deck.registry import CommandRegistry, UnknownButtonError
 from pocket_deck.security import WILDCARD_HOSTS, TokenManager, resolve_pairing_host
 
 logger = logging.getLogger("pocket_deck.server")
@@ -59,6 +61,7 @@ class AppSettings:
     poll_interval_sec: float = 0.6
     enable_monitor_loop: bool = True
     print_banner: bool = True
+    expose_docs: bool = False
 
 
 @dataclass
@@ -308,33 +311,43 @@ def create_app(
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         try:
-            runtime.token_manager.get_or_create_token()
-        except ValueError as exc:
-            logger.error("Startup aborted due to invalid token configuration: %s", exc)
-            raise
-        runtime.warn_if_legacy_cwd_config_ignored()
-        config = runtime.load_config()
-        await runtime.refresh_state(config)
+            try:
+                runtime.token_manager.get_or_create_token()
+            except ValueError as exc:
+                logger.error("Startup aborted due to invalid token configuration: %s", exc)
+                raise
+            runtime.warn_if_legacy_cwd_config_ignored()
+            config = runtime.load_config()
+            await runtime.refresh_state(config)
 
-        if runtime.settings.print_banner:
-            lan_ip = get_local_ip() if runtime.settings.bind_host in WILDCARD_HOSTS else ""
-            display_host = resolve_pairing_host(runtime.settings.bind_host, lan_ip)
-            runtime.token_manager.print_pairing_banner(
-                display_host, port=runtime.settings.port, version=APP_VERSION
-            )
+            if runtime.settings.print_banner:
+                lan_ip = get_local_ip() if runtime.settings.bind_host in WILDCARD_HOSTS else ""
+                display_host = resolve_pairing_host(runtime.settings.bind_host, lan_ip)
+                runtime.token_manager.print_pairing_banner(
+                    display_host, port=runtime.settings.port, version=APP_VERSION
+                )
 
-        task: asyncio.Task[None] | None = None
-        if runtime.settings.enable_monitor_loop:
-            task = asyncio.create_task(runtime.system_monitor_loop())
-        try:
-            yield
+            task: asyncio.Task[None] | None = None
+            if runtime.settings.enable_monitor_loop:
+                task = asyncio.create_task(runtime.system_monitor_loop())
+            try:
+                yield
+            finally:
+                if task is not None:
+                    task.cancel()
+                    with suppress(asyncio.CancelledError):
+                        await task
         finally:
-            if task is not None:
-                task.cancel()
-                with suppress(asyncio.CancelledError):
-                    await task
+            static_stack.close()
 
-    app = FastAPI(title="Pocket Deck", version=APP_VERSION, lifespan=lifespan)
+    app = FastAPI(
+        title="Pocket Deck",
+        version=APP_VERSION,
+        lifespan=lifespan,
+        docs_url="/docs" if resolved_settings.expose_docs else None,
+        redoc_url="/redoc" if resolved_settings.expose_docs else None,
+        openapi_url="/openapi.json" if resolved_settings.expose_docs else None,
+    )
     app.state.runtime = runtime
     weakref.finalize(app, static_stack.close)
 
@@ -389,7 +402,7 @@ def create_app(
                 runtime.state.language = result.language
                 await runtime.broadcast_state()
             return result
-        except KeyError as exc:
+        except UnknownButtonError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except UnsupportedPlatformError:
             raise
@@ -432,9 +445,9 @@ def create_app(
         response_model=AudioResponse,
         dependencies=[csrf_auth_dep],
     )
-    async def update_volume(level: int) -> AudioResponse:
-        if not 0 <= level <= 100:
-            raise HTTPException(status_code=400, detail="Volume must be between 0 and 100")
+    async def update_volume(
+        level: Annotated[int, PathParam(ge=0, le=100)],
+    ) -> AudioResponse:
         runtime.state.audio = await asyncio.to_thread(runtime.backends.audio.set_volume, level)
         await runtime.broadcast_state()
         return AudioResponse(audio=runtime.state.audio)

@@ -13,7 +13,6 @@ from fastapi import FastAPI, WebSocket
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from pocket_deck import server
 from pocket_deck.backends import (
     PlatformBackends,
     UnsupportedPlatformError,
@@ -24,8 +23,6 @@ from pocket_deck.models import (
     ForegroundApp,
     LanguageState,
     MediaState,
-    StateEnvelope,
-    SystemState,
     TelemetryState,
 )
 from pocket_deck.server import APP_VERSION, AppRuntime, AppSettings, create_app
@@ -35,6 +32,22 @@ AUTH_HEADERS = {
     "Authorization": f"Bearer {TEST_TOKEN}",
     "X-PocketDeck-Client": "1",
 }
+
+# Explicit wire-format keys consumed by static/index.html (independent of Pydantic models)
+WIRE_ENVELOPE_KEYS = {"type", "data"}
+WIRE_STATE_KEYS = {"version", "audio", "media", "language", "telemetry", "context"}
+WIRE_AUDIO_KEYS = {
+    "supported",
+    "volume",
+    "muted",
+    "mic_muted",
+    "output_device",
+    "output_devices",
+}
+WIRE_MEDIA_KEYS = {"supported", "is_playing", "status", "title", "has_session"}
+WIRE_LANGUAGE_KEYS = {"supported", "current", "layouts"}
+WIRE_TELEMETRY_KEYS = {"cpu_percent", "ram_percent"}
+WIRE_CONTEXT_KEYS = {"process", "title", "active_profile", "mode", "auto_supported"}
 
 FIXTURE_CONFIG: dict[str, Any] = {
     "grid": {"cols": 4, "rows": 3},
@@ -76,6 +89,54 @@ FIXTURE_CONFIG: dict[str, Any] = {
         }
     },
 }
+
+
+def _assert_wire_state_contract(payload: dict[str, Any]) -> None:
+    """Assert exact wire JSON keys and primitive types independently of server models."""
+    assert set(payload.keys()) == WIRE_STATE_KEYS
+    assert isinstance(payload["version"], str)
+
+    audio = payload["audio"]
+    assert set(audio.keys()) == WIRE_AUDIO_KEYS
+    assert isinstance(audio["supported"], bool)
+    assert isinstance(audio["volume"], int) and 0 <= audio["volume"] <= 100
+    assert isinstance(audio["muted"], bool)
+    assert isinstance(audio["mic_muted"], bool)
+    assert isinstance(audio["output_device"], str)
+    assert isinstance(audio["output_devices"], list)
+
+    media = payload["media"]
+    assert set(media.keys()) == WIRE_MEDIA_KEYS
+    assert isinstance(media["supported"], bool)
+    assert isinstance(media["is_playing"], bool)
+    assert isinstance(media["status"], str)
+    assert isinstance(media["title"], str)
+    assert isinstance(media["has_session"], bool)
+
+    lang = payload["language"]
+    assert set(lang.keys()) == WIRE_LANGUAGE_KEYS
+    assert isinstance(lang["supported"], bool)
+    assert isinstance(lang["current"], str)
+    assert isinstance(lang["layouts"], list)
+
+    tel = payload["telemetry"]
+    assert set(tel.keys()) == WIRE_TELEMETRY_KEYS
+    assert isinstance(tel["cpu_percent"], int)
+    assert isinstance(tel["ram_percent"], int)
+
+    ctx = payload["context"]
+    assert set(ctx.keys()) == WIRE_CONTEXT_KEYS
+    assert isinstance(ctx["process"], str)
+    assert isinstance(ctx["title"], str)
+    assert isinstance(ctx["active_profile"], str)
+    assert ctx["mode"] in {"auto", "manual"}
+    assert isinstance(ctx["auto_supported"], bool)
+
+
+def _assert_wire_ws_envelope(msg: dict[str, Any]) -> None:
+    assert set(msg.keys()) == WIRE_ENVELOPE_KEYS
+    assert msg["type"] == "state"
+    _assert_wire_state_contract(msg["data"])
 
 
 def _make_mock_backends() -> PlatformBackends:
@@ -219,6 +280,34 @@ def test_unauthenticated_requests_rejected(client: TestClient) -> None:
     assert client.post("/api/trigger/open_docs").status_code == 401
 
 
+def test_openapi_and_docs_disabled_by_default_and_opt_in(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for path in ("/docs", "/redoc", "/openapi.json"):
+        assert client.get(path).status_code == 404
+        assert client.get(path, headers=AUTH_HEADERS).status_code == 404
+
+    monkeypatch.setenv("POCKET_DECK_TOKEN", TEST_TOKEN)
+    cfg_path = tmp_path / "config.json"
+    cfg_path.write_text(json.dumps(FIXTURE_CONFIG), encoding="utf-8")
+    docs_app = create_app(
+        settings=AppSettings(
+            config_path=cfg_path,
+            token_file=tmp_path / ".pocket_deck_token",
+            enable_monitor_loop=False,
+            print_banner=False,
+            expose_docs=True,
+        ),
+        backends=_make_mock_backends(),
+    )
+    with TestClient(docs_app) as docs_client:
+        assert docs_client.get("/docs").status_code == 200
+        assert docs_client.get("/redoc").status_code == 200
+        openapi = docs_client.get("/openapi.json")
+        assert openapi.status_code == 200
+        assert "/api/state" in openapi.json()["paths"]
+
+
 def test_csrf_header_enforced_on_mutations(client: TestClient) -> None:
     bearer_only = {"Authorization": f"Bearer {TEST_TOKEN}"}
     res = client.post("/api/trigger/open_docs", headers=bearer_only)
@@ -234,10 +323,11 @@ def test_authenticated_config_state_and_telemetry(client: TestClient) -> None:
 
     state_res = client.get("/api/state", headers=AUTH_HEADERS)
     assert state_res.status_code == 200
-    parsed = SystemState.model_validate(state_res.json())
-    assert parsed.version == APP_VERSION
-    assert parsed.telemetry == TelemetryState(cpu_percent=18, ram_percent=44)
-    assert parsed.language.current == "EN"
+    raw = state_res.json()
+    _assert_wire_state_contract(raw)
+    assert raw["version"] == APP_VERSION
+    assert raw["telemetry"] == {"cpu_percent": 18, "ram_percent": 44}
+    assert raw["language"]["current"] == "EN"
 
 
 def test_profile_manual_override_and_invalid_profile(client: TestClient) -> None:
@@ -324,24 +414,26 @@ def test_broadcast_drops_slow_client_without_blocking_fast_client(tmp_path: Path
     assert slow_ws not in runtime.clients
 
 
-def test_websocket_authentication_and_typed_contract(client: TestClient) -> None:
+def test_websocket_authentication_and_wire_contract(client: TestClient) -> None:
     with pytest.raises(WebSocketDisconnect) as exc_info:
         with client.websocket_connect("/ws?token=wrong-token") as ws:
             ws.receive_text()
     assert exc_info.value.code == 1008
 
-    rest_state = SystemState.model_validate(client.get("/api/state", headers=AUTH_HEADERS).json())
+    rest_raw = client.get("/api/state", headers=AUTH_HEADERS).json()
+    _assert_wire_state_contract(rest_raw)
 
     with client.websocket_connect(f"/ws?token={TEST_TOKEN}") as ws:
-        initial_env = StateEnvelope.model_validate(ws.receive_json())
-        assert initial_env.type == "state"
-        assert initial_env.data == rest_state
+        initial_msg = ws.receive_json()
+        _assert_wire_ws_envelope(initial_msg)
+        assert initial_msg["data"] == rest_raw
 
         vol_res = client.post("/api/volume/35", headers=AUTH_HEADERS)
         assert vol_res.status_code == 200
-        pushed_env = StateEnvelope.model_validate(ws.receive_json())
-        assert pushed_env.data.audio.volume == 35
-        assert pushed_env.data.version == APP_VERSION
+        pushed_msg = ws.receive_json()
+        _assert_wire_ws_envelope(pushed_msg)
+        assert pushed_msg["data"]["audio"]["volume"] == 35
+        assert pushed_msg["data"]["version"] == APP_VERSION
 
 
 def test_unknown_button_404(client: TestClient) -> None:
@@ -361,7 +453,9 @@ def test_hardware_audio_media_and_language_commands(client: TestClient) -> None:
     assert vol_res.status_code == 200
     assert vol_res.json()["audio"]["volume"] == 42
 
-    assert client.post("/api/volume/150", headers=AUTH_HEADERS).status_code == 400
+    assert client.post("/api/volume/150", headers=AUTH_HEADERS).status_code == 422
+    assert client.post("/api/volume/-1", headers=AUTH_HEADERS).status_code == 422
+    assert client.post("/api/volume/loud", headers=AUTH_HEADERS).status_code == 422
     assert client.post("/api/audio/mic-mute", headers=AUTH_HEADERS).status_code == 200
     assert client.post("/api/audio/switch-output", headers=AUTH_HEADERS).status_code == 200
     assert client.post("/api/trigger/media_play", headers=AUTH_HEADERS).status_code == 200
@@ -377,6 +471,14 @@ def test_trigger_unexpected_error_hides_internal_details(_: MagicMock, client: T
     assert res.status_code == 500
     assert res.json()["detail"] == "Internal action execution error"
     assert "sensitive-internal-detail" not in res.text
+
+
+@patch("pocket_deck.registry.execute_action", side_effect=KeyError("secret_internal_key"))
+def test_trigger_internal_keyerror_returns_500_not_404(_: MagicMock, client: TestClient) -> None:
+    res = client.post("/api/trigger/open_docs", headers=AUTH_HEADERS)
+    assert res.status_code == 500
+    assert res.json()["detail"] == "Internal action execution error"
+    assert "secret_internal_key" not in res.text
 
 
 def test_non_ascii_http_and_websocket_tokens_rejected_cleanly(client: TestClient) -> None:
@@ -411,7 +513,7 @@ def test_lifespan_fails_fast_on_short_env_token_even_without_stdout(
             pass
 
 
-def test_multiple_create_app_instances_have_isolated_state(
+def test_multiple_create_app_instances_have_isolated_state_and_static_assets(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("POCKET_DECK_TOKEN", TEST_TOKEN)
@@ -438,20 +540,22 @@ def test_multiple_create_app_instances_have_isolated_state(
     )
 
     with TestClient(app_a) as client_a, TestClient(app_b) as client_b:
+        assert client_a.get("/").status_code == 200
+        assert client_b.get("/static/vendor/lucide.min.js").status_code == 200
         assert client_a.post("/api/context/profile/cursor", headers=AUTH_HEADERS).status_code == 200
-        state_b = SystemState.model_validate(
-            client_b.get("/api/state", headers=AUTH_HEADERS).json()
-        )
-        assert state_b.context.mode == "auto"
-        assert state_b.context.active_profile == "default"
+        assert client_a.post("/api/volume/20", headers=AUTH_HEADERS).status_code == 200
+
+        state_b = client_b.get("/api/state", headers=AUTH_HEADERS).json()
+        _assert_wire_state_contract(state_b)
+        assert state_b["context"]["mode"] == "auto"
+        assert state_b["context"]["active_profile"] == "default"
+        assert state_b["audio"]["volume"] == 65
 
 
-def test_app_settings_is_frozen_and_server_has_no_static_global_cache() -> None:
+def test_app_settings_is_frozen() -> None:
     settings = AppSettings(bind_host="127.0.0.1", port=9000)
     with pytest.raises(FrozenInstanceError):
         cast(Any, settings).port = 9001
-    assert not hasattr(server, "_static_dir_cache")
-    assert not hasattr(server, "_static_stack")
 
 
 def test_unsupported_platform_controls_return_501_and_match_ws_contract(
@@ -473,17 +577,19 @@ def test_unsupported_platform_controls_return_501_and_match_ws_contract(
     with TestClient(app) as linux_client:
         state_res = linux_client.get("/api/state", headers=AUTH_HEADERS)
         assert state_res.status_code == 200
-        st = SystemState.model_validate(state_res.json())
-        assert st.audio.supported is False
-        assert st.media.supported is False
-        assert st.media.status == "unavailable"
-        assert st.language.supported is False
-        assert st.context.auto_supported is False
+        raw_state = state_res.json()
+        _assert_wire_state_contract(raw_state)
+        assert raw_state["audio"]["supported"] is False
+        assert raw_state["media"]["supported"] is False
+        assert raw_state["media"]["status"] == "unavailable"
+        assert raw_state["language"]["supported"] is False
+        assert raw_state["context"]["auto_supported"] is False
 
         with linux_client.websocket_connect(f"/ws?token={TEST_TOKEN}") as ws:
-            env = StateEnvelope.model_validate(ws.receive_json())
-            assert env.data.audio.supported is False
-            assert env.data.context.auto_supported is False
+            ws_msg = ws.receive_json()
+            _assert_wire_ws_envelope(ws_msg)
+            assert ws_msg["data"]["audio"]["supported"] is False
+            assert ws_msg["data"]["context"]["auto_supported"] is False
 
         for endpoint in (
             "/api/volume/50",
@@ -532,8 +638,9 @@ def test_poll_system_once_broadcasts_on_change_applies_preferred_language_and_re
 
     asyncio.run(runtime.poll_system_once())
     assert ws.send_text.await_count == 1
-    first_payload = StateEnvelope.model_validate_json(ws.send_text.call_args.args[0])
-    assert first_payload.data.audio.volume == 65
+    first_msg = json.loads(ws.send_text.call_args.args[0])
+    _assert_wire_ws_envelope(first_msg)
+    assert first_msg["data"]["audio"]["volume"] == 65
 
     asyncio.run(runtime.poll_system_once())
     assert ws.send_text.await_count == 1
