@@ -9,14 +9,13 @@ from pathlib import Path
 import uvicorn
 
 from pocket_deck.paths import ensure_dir, resolve_config_path
-from pocket_deck.server import create_app
+from pocket_deck.server import AppSettings, create_app
 
 
 def _configure_logging(level: str | None = None) -> None:
     raw = level if level else (os.getenv("POCKET_DECK_LOG_LEVEL") or "INFO")
-    resolved = raw.upper()
     logging.basicConfig(
-        level=resolved,
+        level=raw.upper(),
         format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
     )
 
@@ -85,10 +84,11 @@ def main(argv: Sequence[str] | None = None) -> None:
 
     args = build_parser().parse_args(raw_args)
     _configure_logging(args.log_level)
-    app = create_app(
+    settings = AppSettings(
         config_path=Path(args.config).expanduser() if args.config else None,
         token_file=Path(args.token_file).expanduser() if args.token_file else None,
         bind_host=str(args.host),
         port=int(args.port),
     )
-    uvicorn.run(app, host=str(args.host), port=int(args.port))
+    app = create_app(settings=settings)
+    uvicorn.run(app, host=settings.bind_host, port=settings.port)

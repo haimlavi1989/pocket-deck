@@ -44,10 +44,10 @@ flowchart LR
 ### Package Layout (`src/pocket_deck/`)
 
 - `cli.py` — `pocket-deck` CLI entry point (`--host`, `--port`, `--config`, `--token-file`, `--log-level`, and `init-config`) and logging setup.
-- `server.py` — `create_app()` factory and `AppRuntime` container with injected backends, parallel WebSocket state broadcasting, mtime-cached config reloading, and background monitor loop.
+- `server.py` — `create_app()` factory, frozen `AppSettings`, and `AppRuntime` container with injected backends, typed WebSocket `StateEnvelope` broadcasting, mtime-cached config reloading, and background monitor loop.
 - `security.py` — `TokenManager` for pairing token persistence, `hmac.compare_digest` verification on UTF-8 bytes, anti-CSRF header guard, and bind-host-aware QR banner.
 - `paths.py` — Persistent per-user runtime paths (`%APPDATA%\pocket-deck` for config and `%LOCALAPPDATA%\pocket-deck` for the machine-local token on Windows, `$XDG_CONFIG_HOME/pocket-deck` or `~/.config/pocket-deck` on Linux/macOS).
-- `models.py` — Pydantic v2 schemas, URL scheme allowlisting (`http`, `https`, `ms-settings`), profile matching, and cyclic macro validation.
+- `models.py` — Pydantic v2 config & runtime state schemas (`DeckConfig`, `SystemState`, `StateEnvelope`), URL scheme allowlisting (`http`, `https`, `ms-settings`), profile matching, and cyclic macro validation.
 - `registry.py` — `CommandRegistry` routing built-in hardware commands and config-defined button actions.
 - `actions.py` — OS-level execution for `hotkey`, `url`, `app`, `lock`, and `macro` actions.
 - `backends/` — Platform abstraction (`protocols.py`) with `Windows*` implementations (`windows.py`: `pycaw`, WinRT SMTC, 64-bit HKL, `GetForegroundWindow`) and honest `Null*` implementations (`null.py`) for non-Windows hosts.

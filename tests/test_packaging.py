@@ -9,7 +9,7 @@ import pytest
 
 from pocket_deck import __version__, cli, paths, security
 from pocket_deck.backends import build_default_backends
-from pocket_deck.server import APP_VERSION, AppRuntime, create_app
+from pocket_deck.server import APP_VERSION, AppRuntime, AppSettings, create_app
 
 
 def test_package_resources_exist() -> None:
@@ -26,11 +26,13 @@ def test_single_source_version_matches_server() -> None:
 
 def test_load_config_falls_back_to_packaged_default(tmp_path: Path) -> None:
     app = create_app(
-        config_path=tmp_path / "does_not_exist.json",
-        token_file=tmp_path / ".pocket_deck_token",
+        settings=AppSettings(
+            config_path=tmp_path / "does_not_exist.json",
+            token_file=tmp_path / ".pocket_deck_token",
+            enable_monitor_loop=False,
+            print_banner=False,
+        ),
         backends=build_default_backends("linux"),
-        enable_monitor_loop=False,
-        print_banner=False,
     )
     runtime: AppRuntime = app.state.runtime
     cfg = runtime.load_config()
@@ -114,12 +116,13 @@ def test_cli_main_passes_args_directly_to_create_app_without_env_bridge(
             ]
         )
 
-    mock_create.assert_called_once_with(
+    expected_settings = AppSettings(
         config_path=tmp_path / "my.json",
         token_file=tmp_path / "my.tok",
         bind_host="127.0.0.1",
         port=9090,
     )
+    mock_create.assert_called_once_with(settings=expected_settings)
     mock_run.assert_called_once_with(fake_app, host="127.0.0.1", port=9090)
     assert "POCKET_DECK_HOST" not in os.environ
     assert "POCKET_DECK_PORT" not in os.environ
@@ -155,11 +158,13 @@ def test_ensure_dir_private_permissions_and_legacy_config_warning(
     legacy.write_text("{}", encoding="utf-8")
     monkeypatch.chdir(tmp_path)
     app = create_app(
-        config_path=tmp_path / "other" / "config.json",
-        token_file=tmp_path / ".pocket_deck_token",
+        settings=AppSettings(
+            config_path=tmp_path / "other" / "config.json",
+            token_file=tmp_path / ".pocket_deck_token",
+            enable_monitor_loop=False,
+            print_banner=False,
+        ),
         backends=build_default_backends("linux"),
-        enable_monitor_loop=False,
-        print_banner=False,
     )
     runtime: AppRuntime = app.state.runtime
 
