@@ -8,6 +8,15 @@ from typing import Any, cast
 
 import psutil
 
+from pocket_deck.models import (
+    AudioState,
+    ForegroundApp,
+    LanguageState,
+    MediaState,
+    MediaStatus,
+    TelemetryState,
+)
+
 logger = logging.getLogger(__name__)
 
 # --- Windows Media SendInput constants & structures ---
@@ -22,6 +31,15 @@ KEYEVENTF_KEYUP = 0x0002
 
 WM_INPUTLANGCHANGEREQUEST = 0x0050
 LOCALE_SISO639LANGNAME = 0x0059
+
+_SMTC_STATUS_MAP: dict[int, MediaStatus] = {
+    0: "closed",
+    1: "opened",
+    2: "changing",
+    3: "stopped",
+    4: "playing",
+    5: "paused",
+}
 
 
 class _KEYBDINPUT(ctypes.Structure):
@@ -98,7 +116,7 @@ def _get_endpoint(device: Any) -> Any:
 class WindowsAudioBackend:
     """Windows Core Audio backend backed by pycaw."""
 
-    def get_state(self) -> dict[str, Any]:
+    def get_state(self) -> AudioState:
         with _com_scope():
             from pycaw.constants import DEVICE_STATE, EDataFlow
             from pycaw.pycaw import AudioUtilities
@@ -113,7 +131,8 @@ class WindowsAudioBackend:
                 if speakers:
                     active_name = getattr(speakers, "FriendlyName", None) or "Speakers"
                     endpoint = _get_endpoint(speakers)
-                    vol_pct = round(float(endpoint.GetMasterVolumeLevelScalar()) * 100)
+                    raw_pct = round(float(endpoint.GetMasterVolumeLevelScalar()) * 100)
+                    vol_pct = max(0, min(100, raw_pct))
                     muted = bool(endpoint.GetMute())
             except Exception:
                 logger.debug("Failed reading Windows speaker volume state", exc_info=True)
@@ -136,16 +155,16 @@ class WindowsAudioBackend:
                 logger.debug("Failed enumerating Windows audio render devices", exc_info=True)
                 device_names = [active_name]
 
-            return {
-                "supported": True,
-                "volume": vol_pct,
-                "muted": muted,
-                "mic_muted": mic_muted,
-                "output_device": active_name,
-                "output_devices": device_names or [active_name],
-            }
+            return AudioState(
+                supported=True,
+                volume=vol_pct,
+                muted=muted,
+                mic_muted=mic_muted,
+                output_device=active_name,
+                output_devices=device_names or [active_name],
+            )
 
-    def set_volume(self, level: int) -> dict[str, Any]:
+    def set_volume(self, level: int) -> AudioState:
         clamped = max(0, min(100, int(level)))
         with _com_scope():
             from pycaw.pycaw import AudioUtilities
@@ -158,11 +177,11 @@ class WindowsAudioBackend:
                     endpoint.SetMute(0, None)
         return self.get_state()
 
-    def step_volume(self, delta: int) -> dict[str, Any]:
-        current = int(self.get_state()["volume"])
+    def step_volume(self, delta: int) -> AudioState:
+        current = self.get_state().volume
         return self.set_volume(current + delta)
 
-    def toggle_mute(self) -> dict[str, Any]:
+    def toggle_mute(self) -> AudioState:
         with _com_scope():
             from pycaw.pycaw import AudioUtilities
 
@@ -172,7 +191,7 @@ class WindowsAudioBackend:
                 endpoint.SetMute(0 if bool(endpoint.GetMute()) else 1, None)
         return self.get_state()
 
-    def toggle_mic_mute(self) -> dict[str, Any]:
+    def toggle_mic_mute(self) -> AudioState:
         with _com_scope():
             from pycaw.pycaw import AudioUtilities
 
@@ -182,7 +201,7 @@ class WindowsAudioBackend:
                 endpoint.SetMute(0 if bool(endpoint.GetMute()) else 1, None)
         return self.get_state()
 
-    def cycle_output_device(self) -> dict[str, Any]:
+    def cycle_output_device(self) -> AudioState:
         with _com_scope():
             from pycaw.constants import DEVICE_STATE, EDataFlow, ERole
             from pycaw.pycaw import AudioUtilities
@@ -254,53 +273,33 @@ class WindowsMediaBackend:
         sessions = manager.get_sessions()
         return sessions[0] if len(sessions) > 0 else None
 
-    async def get_state(self) -> dict[str, Any]:
+    async def get_state(self) -> MediaState:
         try:
             session = await self._get_session()
             if session is None:
-                return {
-                    "supported": True,
-                    "is_playing": False,
-                    "status": "idle",
-                    "title": "",
-                    "has_session": False,
-                }
+                return MediaState(supported=True, status="idle")
 
             info = session.get_playback_info()
             status_code = int(info.playback_status) if info else 0
             is_playing = status_code == 4
-            status_map = {
-                0: "closed",
-                1: "opened",
-                2: "changing",
-                3: "stopped",
-                4: "playing",
-                5: "paused",
-            }
             title = ""
             with suppress(Exception):
                 props = await session.try_get_media_properties_async()
                 if props and props.title:
                     title = str(props.title).strip()
 
-            return {
-                "supported": True,
-                "is_playing": is_playing,
-                "status": status_map.get(status_code, "idle"),
-                "title": title,
-                "has_session": True,
-            }
+            return MediaState(
+                supported=True,
+                is_playing=is_playing,
+                status=_SMTC_STATUS_MAP.get(status_code, "idle"),
+                title=title,
+                has_session=True,
+            )
         except Exception:
             logger.debug("Failed reading Windows SMTC media state", exc_info=True)
-            return {
-                "supported": True,
-                "is_playing": False,
-                "status": "idle",
-                "title": "",
-                "has_session": False,
-            }
+            return MediaState(supported=True, status="idle")
 
-    async def toggle_play_pause(self) -> dict[str, Any]:
+    async def toggle_play_pause(self) -> MediaState:
         handled = False
         with suppress(Exception):
             session = await self._get_session()
@@ -319,7 +318,7 @@ class WindowsMediaBackend:
 
         return await self.get_state()
 
-    async def next_track(self) -> dict[str, Any]:
+    async def next_track(self) -> MediaState:
         handled = False
         with suppress(Exception):
             session = await self._get_session()
@@ -329,7 +328,7 @@ class WindowsMediaBackend:
             _send_media_vk(VK_MEDIA_NEXT_TRACK)
         return await self.get_state()
 
-    async def prev_track(self) -> dict[str, Any]:
+    async def prev_track(self) -> MediaState:
         handled = False
         with suppress(Exception):
             session = await self._get_session()
@@ -448,23 +447,19 @@ class WindowsLanguageBackend:
         if targets:
             time.sleep(0.04)
 
-    def get_state(self) -> dict[str, Any]:
+    def get_state(self) -> LanguageState:
         try:
             layouts, active_hkl, _ = self._get_win_layouts()
             current_code = _lang_id_to_iso(active_hkl)
             codes = [code for _, code in layouts]
             if current_code not in codes:
                 codes.insert(0, current_code)
-            return {
-                "supported": True,
-                "current": current_code,
-                "layouts": codes,
-            }
+            return LanguageState(supported=True, current=current_code, layouts=codes)
         except Exception:
             logger.debug("Failed reading Windows keyboard layouts", exc_info=True)
-            return {"supported": True, "current": "", "layouts": []}
+            return LanguageState(supported=True)
 
-    def cycle_language(self) -> dict[str, Any]:
+    def cycle_language(self) -> LanguageState:
         try:
             layouts, active_hkl, fg_hwnd = self._get_win_layouts()
             if len(layouts) <= 1:
@@ -475,12 +470,12 @@ class WindowsLanguageBackend:
             idx = codes.index(current_code) if current_code in codes else 0
             next_hkl, next_code = layouts[(idx + 1) % len(layouts)]
             self._post_win_layout(fg_hwnd, next_hkl)
-            return {"supported": True, "current": next_code, "layouts": codes}
+            return LanguageState(supported=True, current=next_code, layouts=codes)
         except Exception:
             logger.warning("Failed cycling Windows keyboard layout", exc_info=True)
             return self.get_state()
 
-    def set_language(self, target_code: str) -> dict[str, Any]:
+    def set_language(self, target_code: str) -> LanguageState:
         wanted = target_code.strip().upper()
         if not wanted:
             return self.get_state()
@@ -489,13 +484,17 @@ class WindowsLanguageBackend:
             layouts, active_hkl, fg_hwnd = self._get_win_layouts()
             codes = [code for _, code in layouts]
             if _lang_id_to_iso(active_hkl) == wanted:
-                return {"supported": True, "current": wanted, "layouts": codes}
+                return LanguageState(supported=True, current=wanted, layouts=codes)
 
             for hkl_val, code in layouts:
                 if code == wanted:
                     self._post_win_layout(fg_hwnd, hkl_val)
-                    return {"supported": True, "current": wanted, "layouts": codes}
-            return {"supported": True, "current": _lang_id_to_iso(active_hkl), "layouts": codes}
+                    return LanguageState(supported=True, current=wanted, layouts=codes)
+            return LanguageState(
+                supported=True,
+                current=_lang_id_to_iso(active_hkl),
+                layouts=codes,
+            )
         except Exception:
             logger.warning("Failed setting Windows keyboard layout to %s", wanted, exc_info=True)
             return self.get_state()
@@ -509,20 +508,20 @@ class WindowsContextMonitor:
     def __init__(self) -> None:
         psutil.cpu_percent(interval=None)
 
-    def get_telemetry(self) -> dict[str, int]:
+    def get_telemetry(self) -> TelemetryState:
         cpu = round(float(psutil.cpu_percent(interval=None)))
         ram = round(float(psutil.virtual_memory().percent))
-        return {
-            "cpu_percent": max(0, min(100, cpu)),
-            "ram_percent": max(0, min(100, ram)),
-        }
+        return TelemetryState(
+            cpu_percent=max(0, min(100, cpu)),
+            ram_percent=max(0, min(100, ram)),
+        )
 
-    def get_foreground_app(self) -> dict[str, str]:
+    def get_foreground_app(self) -> ForegroundApp:
         try:
             user32: Any = cast(Any, ctypes).windll.user32
             hwnd: int = int(user32.GetForegroundWindow())
             if not hwnd:
-                return {"process": "", "title": ""}
+                return ForegroundApp()
 
             length: int = int(user32.GetWindowTextLengthW(hwnd))
             title = ""
@@ -537,7 +536,7 @@ class WindowsContextMonitor:
             if pid.value:
                 proc_name = psutil.Process(int(pid.value)).name().lower()
 
-            return {"process": proc_name, "title": title}
+            return ForegroundApp(process=proc_name, title=title)
         except Exception:
             logger.debug("Failed reading Windows foreground window", exc_info=True)
-            return {"process": "", "title": ""}
+            return ForegroundApp()
