@@ -15,8 +15,6 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from pocket_deck import __version__
-
-APP_VERSION: str = __version__
 from pocket_deck.audio_manager import AudioController
 from pocket_deck.context_monitor import SystemContextMonitor
 from pocket_deck.language_manager import LanguageController
@@ -41,6 +39,7 @@ logging.basicConfig(
     format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
 )
 logger = logging.getLogger("pocket_deck.server")
+APP_VERSION: str = __version__
 
 
 _resource_stack = ExitStack()
