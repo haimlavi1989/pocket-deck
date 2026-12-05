@@ -21,6 +21,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: Sequence[str] | None = None) -> None:
     args = build_parser().parse_args(argv)
+    os.environ["POCKET_DECK_HOST"] = args.host
     os.environ["POCKET_DECK_PORT"] = str(args.port)
     if args.config:
         os.environ["POCKET_DECK_CONFIG"] = str(args.config)

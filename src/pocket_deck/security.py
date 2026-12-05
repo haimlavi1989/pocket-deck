@@ -7,14 +7,19 @@ from pathlib import Path
 
 from fastapi import Header, HTTPException, Request, WebSocket, status
 
+from pocket_deck import __version__
+from pocket_deck.paths import resolve_token_file
+
 logger = logging.getLogger(__name__)
 
-TOKEN_FILE = Path(os.getenv("POCKET_DECK_TOKEN_FILE", ".pocket_deck_token"))
+TOKEN_FILE = resolve_token_file()
 CUSTOM_CLIENT_HEADER = "1"
 MIN_TOKEN_LENGTH = 24
+WILDCARD_HOSTS = frozenset({"", "0.0.0.0", "::"})
 
 
 def _write_token_file(path: Path, token: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
     if os.name == "nt":
         path.write_text(token, encoding="utf-8")
         return
@@ -44,7 +49,7 @@ def get_or_create_token() -> str:
             return stored
         logger.warning(
             "Stored token in %s is shorter than %d characters; regenerating",
-            TOKEN_FILE.name,
+            TOKEN_FILE,
             MIN_TOKEN_LENGTH,
         )
     token = secrets.token_urlsafe(32)
@@ -113,6 +118,27 @@ async def authenticate_websocket(ws: WebSocket) -> bool:
     return True
 
 
+def detect_listen_host(default: str = "0.0.0.0") -> str:
+    env_host = os.getenv("POCKET_DECK_HOST", "").strip()
+    if env_host:
+        return env_host
+    for idx, arg in enumerate(sys.argv):
+        if arg == "--host" and idx + 1 < len(sys.argv):
+            return sys.argv[idx + 1].strip()
+        if arg.startswith("--host="):
+            return arg.split("=", 1)[1].strip()
+    return default
+
+
+def resolve_pairing_host(bind_host: str, lan_ip: str) -> str:
+    normalized = bind_host.strip()
+    if normalized in WILDCARD_HOSTS:
+        return lan_ip
+    if ":" in normalized and not normalized.startswith("["):
+        return f"[{normalized}]"
+    return normalized
+
+
 def detect_listen_port(default: int = 8000) -> int:
     env_port = os.getenv("POCKET_DECK_PORT", "").strip()
     if env_port.isdigit():
@@ -129,15 +155,15 @@ def detect_listen_port(default: int = 8000) -> int:
     return default
 
 
-def print_pairing_banner(local_ip: str, port: int = 8000, version: str = "3.2.0") -> None:
+def print_pairing_banner(display_host: str, port: int = 8000, version: str = __version__) -> None:
     token = get_or_create_token()
     if sys.stdout is None:
         return
-    pairing_url = f"http://{local_ip}:{port}/?token={token}"
+    pairing_url = f"http://{display_host}:{port}/?token={token}"
     print("\n============================================================")
     print(f"  POCKET DECK v{version} — LOCAL STUDIO CONSOLE")
     print(f"  Pairing URL : {pairing_url}")
-    print(f"  Token File  : {TOKEN_FILE.name}")
+    print(f"  Token File  : {TOKEN_FILE}")
     print("============================================================\n")
     try:
         import qrcode

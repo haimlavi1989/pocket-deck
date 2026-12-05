@@ -6,7 +6,6 @@ import os
 import socket
 from collections.abc import AsyncIterator
 from contextlib import ExitStack, asynccontextmanager, suppress
-from importlib.metadata import PackageNotFoundError, version
 from importlib.resources import as_file, files
 from pathlib import Path
 from typing import Any
@@ -15,19 +14,26 @@ from fastapi import Depends, FastAPI, HTTPException, WebSocket, WebSocketDisconn
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from pocket_deck import __version__
+
+APP_VERSION: str = __version__
 from pocket_deck.audio_manager import AudioController
 from pocket_deck.context_monitor import SystemContextMonitor
 from pocket_deck.language_manager import LanguageController
 from pocket_deck.media_manager import MediaController
 from pocket_deck.models import DeckConfig, ExecutionResult
+from pocket_deck.paths import resolve_config_path
 from pocket_deck.registry import CommandRegistry
 from pocket_deck.security import (
+    WILDCARD_HOSTS,
     authenticate_websocket,
+    detect_listen_host,
     detect_listen_port,
     get_or_create_token,
     print_pairing_banner,
     require_auth,
     require_csrf_and_auth,
+    resolve_pairing_host,
 )
 
 logging.basicConfig(
@@ -36,14 +42,10 @@ logging.basicConfig(
 )
 logger = logging.getLogger("pocket_deck.server")
 
-try:
-    APP_VERSION = version("pocket-deck")
-except PackageNotFoundError:
-    APP_VERSION = "3.2.0"
 
 _resource_stack = ExitStack()
 atexit.register(_resource_stack.close)
-CONFIG_PATH = Path(os.getenv("POCKET_DECK_CONFIG", "config.json"))
+CONFIG_PATH = resolve_config_path()
 STATIC_DIR: Path = _resource_stack.enter_context(as_file(files("pocket_deck").joinpath("static")))
 WS_SEND_TIMEOUT_SEC = 1.0
 
@@ -268,8 +270,11 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     fg = await asyncio.to_thread(monitor.get_foreground_app)
     _apply_foreground_context(config, fg)
 
+    bind_host = detect_listen_host()
+    lan_ip = get_local_ip() if bind_host in WILDCARD_HOSTS else ""
+    display_host = resolve_pairing_host(bind_host, lan_ip)
     port = detect_listen_port()
-    print_pairing_banner(get_local_ip(), port=port, version=APP_VERSION)
+    print_pairing_banner(display_host, port=port, version=APP_VERSION)
     task = asyncio.create_task(system_monitor_loop())
     try:
         yield
