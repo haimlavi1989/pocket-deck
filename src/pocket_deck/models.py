@@ -1,7 +1,7 @@
 from typing import Literal
 from urllib.parse import urlparse
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 ActionType = Literal["hotkey", "url", "app", "lock", "macro", "language"]
 ALLOWED_URL_SCHEMES = frozenset({"http", "https", "ms-settings"})
@@ -13,6 +13,8 @@ class GridConfig(BaseModel):
 
 
 class ButtonConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
     label: str = Field(min_length=1, max_length=32)
     sublabel: str | None = Field(default=None, max_length=16)
@@ -21,15 +23,27 @@ class ButtonConfig(BaseModel):
     layout: Literal["wide", "compact"] | None = None
     type: ActionType
     payload: list[str] | dict[str, str] | str | None = None
+    hold_label: str | None = Field(default=None, max_length=24)
+    hold_type: ActionType | None = None
+    hold_payload: list[str] | dict[str, str] | str | None = None
+    hold_only: bool = False
 
-    @model_validator(mode="after")
-    def validate_payload_shape(self) -> "ButtonConfig":
-        if self.type in {"hotkey", "macro"} and not isinstance(self.payload, list):
-            raise ValueError(f"Button '{self.id}' of type '{self.type}' requires a list payload")
-        if self.type == "url":
-            if not isinstance(self.payload, str) or not self.payload.strip():
-                raise ValueError(f"Button '{self.id}' of type 'url' requires a non-empty string")
-            parsed = urlparse(self.payload.strip())
+    def _validate_action_spec(
+        self,
+        action_type: ActionType,
+        action_payload: list[str] | dict[str, str] | str | None,
+        label_prefix: str = "",
+    ) -> None:
+        if action_type in {"hotkey", "macro"} and not isinstance(action_payload, list):
+            raise ValueError(
+                f"Button '{self.id}' {label_prefix}type '{action_type}' requires a list payload"
+            )
+        if action_type == "url":
+            if not isinstance(action_payload, str) or not action_payload.strip():
+                raise ValueError(
+                    f"Button '{self.id}' {label_prefix}type 'url' requires a non-empty string"
+                )
+            parsed = urlparse(action_payload.strip())
             scheme = parsed.scheme.lower()
             if scheme not in ALLOWED_URL_SCHEMES:
                 raise ValueError(
@@ -39,20 +53,32 @@ class ButtonConfig(BaseModel):
                 raise ValueError(f"Button '{self.id}' requires a valid host in URL")
             if scheme == "ms-settings" and not parsed.path:
                 raise ValueError(f"Button '{self.id}' requires a target in ms-settings URI")
-        if self.type == "app" and not isinstance(self.payload, (str, dict)):
-            raise ValueError(f"Button '{self.id}' of type 'app' requires a string or OS map")
+        if action_type == "app" and not isinstance(action_payload, (str, dict)):
+            raise ValueError(
+                f"Button '{self.id}' {label_prefix}type 'app' requires a string or OS map"
+            )
         if (
-            self.type == "language"
-            and self.payload is not None
-            and not isinstance(self.payload, str)
+            action_type == "language"
+            and action_payload is not None
+            and not isinstance(action_payload, str)
         ):
             raise ValueError(
-                f"Button '{self.id}' of type 'language' requires null or a language code"
+                f"Button '{self.id}' {label_prefix}type 'language' requires null or a language code"
             )
+
+    @model_validator(mode="after")
+    def validate_payload_shape(self) -> "ButtonConfig":
+        self._validate_action_spec(self.type, self.payload)
+        if self.hold_type is not None:
+            self._validate_action_spec(self.hold_type, self.hold_payload, "hold ")
+        elif self.hold_payload is not None:
+            raise ValueError(f"Button '{self.id}' defines hold_payload without hold_type")
         return self
 
 
 class ProfileConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     label: str = Field(min_length=1, max_length=24)
     match_processes: list[str] = Field(default_factory=list)
     match_titles: list[str] = Field(default_factory=list)

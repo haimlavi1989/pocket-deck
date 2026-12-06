@@ -8,9 +8,9 @@ from contextlib import ExitStack, asynccontextmanager, suppress
 from dataclasses import dataclass, field
 from importlib.resources import as_file, files
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi import Path as PathParam
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -421,10 +421,13 @@ def create_app(
         response_model=ExecutionResult,
         dependencies=[csrf_auth_dep],
     )
-    async def trigger_button(button_id: str) -> ExecutionResult:
+    async def trigger_button(
+        button_id: str,
+        mode: Literal["tap", "hold"] = Query(default="tap"),
+    ) -> ExecutionResult:
         config = runtime.load_config(fallback_to_cache=True)
         try:
-            result = await runtime.commands.execute(button_id, config)
+            result = await runtime.commands.execute(button_id, config, mode=mode)
             if result.language is not None:
                 runtime.state.language = result.language
                 await runtime.broadcast_state()

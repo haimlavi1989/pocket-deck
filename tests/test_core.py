@@ -302,3 +302,88 @@ def test_cli_exits_with_code_2_on_invalid_env_token(
     assert exc_info.value.code == 2
     captured = capsys.readouterr()
     assert "URL/WebSocket-safe characters" in captured.err
+
+
+def test_button_config_hold_validation() -> None:
+    from pocket_deck.models import ButtonConfig
+
+    valid = ButtonConfig(
+        id="tab_new",
+        label="New Tab",
+        type="hotkey",
+        payload=["ctrl", "t"],
+        hold_label="Reopen Tab",
+        hold_type="hotkey",
+        hold_payload=["ctrl", "shift", "t"],
+    )
+    assert valid.hold_label == "Reopen Tab"
+
+    with pytest.raises(ValueError, match="hold_payload without hold_type"):
+        ButtonConfig(
+            id="bad_hold",
+            label="Bad",
+            type="hotkey",
+            payload=["ctrl", "t"],
+            hold_payload=["ctrl", "shift", "t"],
+        )
+
+    with pytest.raises(ValueError):
+        ButtonConfig.model_validate(
+            {
+                "id": "extra_field",
+                "label": "Extra",
+                "type": "hotkey",
+                "payload": ["ctrl", "t"],
+                "unknown_field": True,
+            }
+        )
+
+
+def test_registry_execute_hold_and_hold_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    import asyncio
+
+    from pocket_deck import registry
+    from pocket_deck.models import ButtonConfig, DeckConfig
+
+    executed: list[tuple[str, object]] = []
+    monkeypatch.setattr(
+        registry,
+        "execute_action",
+        lambda action_type, payload, _buttons: executed.append((action_type, payload)),
+    )
+
+    cfg = DeckConfig(
+        buttons=[
+            ButtonConfig(
+                id="dual_key",
+                label="Dual",
+                type="hotkey",
+                payload=["ctrl", "t"],
+                hold_label="Hold",
+                hold_type="hotkey",
+                hold_payload=["ctrl", "shift", "t"],
+            ),
+            ButtonConfig(
+                id="safe_lock",
+                label="Lock",
+                type="lock",
+                payload=None,
+                hold_label="Confirm",
+                hold_type="lock",
+                hold_payload=None,
+                hold_only=True,
+            ),
+        ]
+    )
+    cmd = registry.CommandRegistry()
+
+    asyncio.run(cmd.execute("dual_key", cfg, mode="tap"))
+    asyncio.run(cmd.execute("dual_key", cfg, mode="hold"))
+    asyncio.run(cmd.execute("safe_lock", cfg, mode="tap"))
+    asyncio.run(cmd.execute("safe_lock", cfg, mode="hold"))
+
+    assert executed == [
+        ("hotkey", ["ctrl", "t"]),
+        ("hotkey", ["ctrl", "shift", "t"]),
+        ("lock", None),
+    ]
