@@ -934,3 +934,13 @@ def test_frontend_backend_contract() -> None:
     assert js_ids, "Expected at least one getElementById call in app.js"
     missing_ids = js_ids - html_ids
     assert not missing_ids, f"app.js references missing HTML IDs: {sorted(missing_ids)}"
+
+    # 4. Every button field read by app.js must exist in ButtonConfig schema
+    from pocket_deck.models import ButtonConfig
+
+    js_btn_fields = set(re.findall(r"\b(?:btnData|keyData)\.([a-zA-Z_][a-zA-Z0-9_]*)", app_js))
+    assert js_btn_fields, "Expected app.js to read ButtonConfig fields"
+    missing_fields = js_btn_fields - set(ButtonConfig.model_fields.keys())
+    assert not missing_fields, (
+        f"app.js reads ButtonConfig fields missing from schema: {sorted(missing_fields)}"
+    )

@@ -1,5 +1,6 @@
 import asyncio
 from collections.abc import Awaitable, Callable
+from typing import Literal
 
 from pocket_deck.actions import execute_action
 from pocket_deck.backends.protocols import LanguageBackend
@@ -27,7 +28,12 @@ class CommandRegistry:
 
         return decorator
 
-    async def execute(self, button_id: str, config: DeckConfig) -> ExecutionResult:
+    async def execute(
+        self,
+        button_id: str,
+        config: DeckConfig,
+        mode: Literal["tap", "hold"] = "tap",
+    ) -> ExecutionResult:
         if button_id in self._builtins:
             return await self._builtins[button_id]()
 
@@ -36,12 +42,24 @@ class CommandRegistry:
         if btn is None:
             raise UnknownButtonError(f"Unknown button_id: {button_id}")
 
-        if btn.type == "language" and self._language is not None:
-            if isinstance(btn.payload, str) and btn.payload.lower() not in {"", "next", "cycle"}:
-                lang_state = await asyncio.to_thread(self._language.set_language, btn.payload)
+        if mode == "tap" and btn.hold_only:
+            return ExecutionResult(triggered=button_id)
+
+        action_type = btn.hold_type if (mode == "hold" and btn.hold_type is not None) else btn.type
+        action_payload = (
+            btn.hold_payload if (mode == "hold" and btn.hold_type is not None) else btn.payload
+        )
+
+        if action_type == "language" and self._language is not None:
+            if isinstance(action_payload, str) and action_payload.lower() not in {
+                "",
+                "next",
+                "cycle",
+            }:
+                lang_state = await asyncio.to_thread(self._language.set_language, action_payload)
             else:
                 lang_state = await asyncio.to_thread(self._language.cycle_language)
             return ExecutionResult(triggered=button_id, language=lang_state)
 
-        await asyncio.to_thread(execute_action, btn.type, btn.payload, buttons)
+        await asyncio.to_thread(execute_action, action_type, action_payload, buttons)
         return ExecutionResult(triggered=button_id)
