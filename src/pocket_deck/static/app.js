@@ -469,18 +469,9 @@ function renderPage(pageIdx, dir = 0) {
   }
 }
 
+// Must stay in sync with TOKEN_PATTERN in src/pocket_deck/security.py
 function isValidWsSubprotocolToken(token) {
   return /^[A-Za-z0-9._~-]+$/.test(token);
-}
-
-function openSocketWithFallback(proto, token) {
-  const baseUrl = `${proto}://${location.host}/ws`;
-  if (isValidWsSubprotocolToken(token)) {
-    try {
-      return new WebSocket(baseUrl, ["pocket-deck", `pocket-deck.token.${token}`]);
-    } catch {}
-  }
-  return new WebSocket(`${baseUrl}?token=${encodeURIComponent(token)}`);
 }
 
 function connectWebSocket() {
@@ -489,11 +480,20 @@ function connectWebSocket() {
     openAuthModal();
     return;
   }
-  const proto = location.protocol === "https:" ? "wss" : "ws";
   const beacon = document.getElementById("live-beacon");
+  if (!isValidWsSubprotocolToken(token)) {
+    beacon?.classList.add("offline");
+    showToast("Invalid pairing token format", true);
+    openAuthModal();
+    return;
+  }
+  const proto = location.protocol === "https:" ? "wss" : "ws";
   let ws;
   try {
-    ws = openSocketWithFallback(proto, token);
+    ws = new WebSocket(`${proto}://${location.host}/ws`, [
+      "pocket-deck",
+      `pocket-deck.token.${token}`,
+    ]);
   } catch {
     beacon?.classList.add("offline");
     showToast("WebSocket connection failed", true);
