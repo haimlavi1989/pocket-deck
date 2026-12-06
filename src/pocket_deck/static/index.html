@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#04070B" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -13,13 +13,11 @@
 </head>
 <body>
   <main class="deck-frame" id="deck-frame">
-    <!-- Subtle '+' technical corner crosshairs -->
     <span class="ch ch-tl" aria-hidden="true"></span>
     <span class="ch ch-tr" aria-hidden="true"></span>
     <span class="ch ch-bl" aria-hidden="true"></span>
     <span class="ch ch-br" aria-hidden="true"></span>
 
-    <!-- Top Header Bar -->
     <header class="top-bar" id="top-header">
       <div class="tb-left">
         <div class="brand">
@@ -32,26 +30,25 @@
       <nav class="tab-bar" id="deck-tabs" aria-label="Deck Profiles"></nav>
 
       <div class="tb-right">
-        <button class="auto-pill" id="profile-pill" onclick="toggleProfilePin()" title="Toggle Auto-Switch Profile">
+        <button class="auto-pill" id="profile-pill" type="button" title="Toggle Auto-Switch Profile">
           <span id="profile-label">AUTO &middot; DEFAULT</span>
         </button>
 
-        <button class="drawer-toggle" id="btn-telemetry" onclick="toggleTelemetryDrawer()" title="Toggle Telemetry Drawer (T)" aria-expanded="false" aria-controls="telemetry-drawer">
+        <button class="drawer-toggle" id="btn-telemetry" type="button" title="Toggle Telemetry Drawer (T)" aria-expanded="false" aria-controls="telemetry-drawer">
           <span id="telemetry-cpu-mini">CPU --%</span>
           <i class="chevron-icon" data-lucide="chevron-down"></i>
         </button>
 
-        <button class="header-icon-btn" onclick="openAuthModal()" title="Pairing Token" aria-label="Pairing Token">
+        <button class="header-icon-btn" id="btn-auth" type="button" title="Pairing Token" aria-label="Pairing Token">
           <i data-lucide="key-round"></i>
         </button>
 
-        <button class="header-icon-btn" onclick="toggleFullscreen()" title="Fullscreen" aria-label="Fullscreen">
+        <button class="header-icon-btn" id="btn-fullscreen" type="button" title="Fullscreen" aria-label="Fullscreen">
           <i data-lucide="maximize-2"></i>
         </button>
       </div>
     </header>
 
-    <!-- Deck Body (Telemetry Drawer Overlay + Split Area) -->
     <div class="deck-body">
       <div class="deck-toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -68,7 +65,7 @@
               <strong id="cpu-stat">0%</strong>
             </div>
             <div class="meter-track">
-              <div class="meter-fill meter-cpu" id="cpu-bar-fill" style="width: 0%;"></div>
+              <div class="meter-fill meter-cpu" id="cpu-bar-fill"></div>
             </div>
           </div>
           <div class="meter-row">
@@ -77,25 +74,24 @@
               <strong id="ram-stat">0%</strong>
             </div>
             <div class="meter-track">
-              <div class="meter-fill meter-ram" id="ram-bar-fill" style="width: 0%;"></div>
+              <div class="meter-fill meter-ram" id="ram-bar-fill"></div>
             </div>
           </div>
         </div>
 
         <div class="drawer-actions">
-          <span class="drawer-btn is-on" id="awake-badge" style="display: none;">Wake Lock: ON</span>
-          <button class="drawer-btn is-on" id="sfx-btn" type="button" onclick="toggleClickSfx()">Click SFX: ON</button>
+          <span class="drawer-btn is-on is-hidden" id="awake-badge">Wake Lock: ON</span>
+          <button class="drawer-btn is-on" id="sfx-btn" type="button">Click SFX: ON</button>
         </div>
       </section>
 
-      <!-- Main Split Area (73% Bento 3-6-3 Grid | 27% Hardware Sidebar) -->
       <div class="split-area">
         <div class="bento-viewport" id="matrix-frame" aria-label="Action Grid">
           <div class="bento-grid" id="grid"></div>
         </div>
 
         <aside class="sidebar" aria-label="Hardware Controls">
-          <button class="side-row side-mic" id="btn-mic" type="button" onclick="toggleMic()" title="Toggle Microphone Mute">
+          <button class="side-row side-mic" id="btn-mic" type="button" title="Toggle Microphone Mute">
             <span class="side-left">
               <span class="side-ico" id="mic-icon-wrap"><i data-lucide="mic"></i></span>
               <span>Mic</span>
@@ -106,7 +102,7 @@
             </span>
           </button>
 
-          <button class="side-row" id="btn-output" type="button" onclick="switchOutput()" title="Switch Audio Output">
+          <button class="side-row" id="btn-output" type="button" title="Switch Audio Output">
             <span class="side-left">
               <span class="side-ico"><i data-lucide="headphones"></i></span>
               <span>Output</span>
@@ -114,7 +110,7 @@
             <span class="side-badge" id="output-name">SPEAKER</span>
           </button>
 
-          <button class="side-row side-kb" id="btn-lang" type="button" onclick="cycleLanguage()" title="Switch Keyboard Layout">
+          <button class="side-row side-kb" id="btn-lang" type="button" title="Switch Keyboard Layout">
             <span class="side-left">
               <span class="side-ico"><i data-lucide="globe"></i></span>
               <span>Keyboard</span>
@@ -128,7 +124,7 @@
                 <span></span><span></span><span></span><span></span><span></span>
                 <span></span><span></span><span></span><span></span><span></span>
               </div>
-              <div class="vol-fill" id="fader-fill" style="height: 50%;">
+              <div class="vol-fill" id="fader-fill">
                 <div class="vol-laser"></div>
               </div>
               <div class="vol-head">
@@ -139,17 +135,17 @@
             </div>
 
             <div class="vol-steps">
-              <button class="vol-step" id="btn-vol-up" type="button" onclick="trigger('vol_up', 'Vol +', this)" aria-label="Volume Up">+</button>
-              <button class="vol-step" id="btn-vol-down" type="button" onclick="trigger('vol_down', 'Vol -', this)" aria-label="Volume Down">&minus;</button>
+              <button class="vol-step" id="btn-vol-up" type="button" aria-label="Volume Up">+</button>
+              <button class="vol-step" id="btn-vol-down" type="button" aria-label="Volume Down">&minus;</button>
             </div>
           </div>
 
           <div class="side-bottom">
-            <button class="side-row side-mini side-mute" id="btn-mute" type="button" onclick="trigger('vol_mute', 'Mute', this)" title="Toggle Mute">
+            <button class="side-row side-mini side-mute" id="btn-mute" type="button" title="Toggle Mute">
               <i data-lucide="volume-x"></i>
               <span>Mute</span>
             </button>
-            <button class="side-row side-mini side-pause" id="btn-play" type="button" onclick="trigger('media_play', 'Play / Pause', this)" title="Play / Pause">
+            <button class="side-row side-mini side-pause" id="btn-play" type="button" title="Play / Pause">
               <span class="side-ico" id="play-icon-wrap"><i data-lucide="play"></i></span>
               <span id="play-label">Play</span>
             </button>
@@ -159,7 +155,7 @@
     </div>
   </main>
 
-  <div class="auth-modal" id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+  <dialog class="auth-dialog" id="auth-modal" aria-labelledby="auth-title">
     <div class="auth-card">
       <div class="auth-head">
         <i data-lucide="shield-check"></i>
@@ -168,11 +164,11 @@
       <p class="auth-desc">Enter the pairing token shown in the Pocket Deck terminal.</p>
       <input class="auth-input" id="token-input" type="password" autocomplete="off" placeholder="Paste pairing token..." />
       <div class="auth-actions">
-        <button class="auth-cancel" type="button" onclick="closeAuthModal()">Cancel</button>
-        <button class="auth-submit" type="button" onclick="savePairingToken()">Connect Device</button>
+        <button class="auth-cancel" id="btn-auth-cancel" type="button">Cancel</button>
+        <button class="auth-submit" id="btn-auth-submit" type="button">Connect Device</button>
       </div>
     </div>
-  </div>
+  </dialog>
 
   <script src="/static/vendor/lucide.min.js"></script>
   <script src="/static/app.js"></script>

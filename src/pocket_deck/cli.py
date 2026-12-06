@@ -9,6 +9,7 @@ from pathlib import Path
 import uvicorn
 
 from pocket_deck.paths import ensure_dir, resolve_config_path
+from pocket_deck.security import install_uvicorn_token_redaction
 from pocket_deck.server import AppSettings, create_app
 
 
@@ -18,6 +19,7 @@ def _configure_logging(level: str | None = None) -> None:
         level=raw.upper(),
         format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
     )
+    install_uvicorn_token_redaction()
 
 
 def build_parser() -> argparse.ArgumentParser:

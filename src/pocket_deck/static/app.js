@@ -1,5 +1,8 @@
 const TOKEN_STORAGE_KEY = "pocket_deck_token";
 const BENTO_PAGE_SIZE = 12;
+const VOL_THROTTLE_MS = 100;
+const WS_BACKOFF_MIN_MS = 1000;
+const WS_BACKOFF_MAX_MS = 15000;
 
 let deckConfig = null;
 let activeButtons = [];
@@ -9,13 +12,13 @@ let currentPage = 0;
 let totalPages = 1;
 let isDraggingFader = false;
 let toastTimer = null;
-let volThrottle = null;
 let audioSupported = true;
 let mediaSupported = true;
 let languageSupported = true;
 let autoProfileSupported = true;
 let sfxEnabled = true;
 let sfxAudioCtx = null;
+let wsReconnectDelay = WS_BACKOFF_MIN_MS;
 
 function playClick(freq = 210) {
   if (!sfxEnabled) return;
@@ -83,13 +86,35 @@ function getAuthToken() {
   return localStorage.getItem(TOKEN_STORAGE_KEY) || "";
 }
 
+function isAuthModalOpen() {
+  const dialog = document.getElementById("auth-modal");
+  return Boolean(dialog && dialog.open);
+}
+
 function openAuthModal() {
-  document.getElementById("token-input").value = getAuthToken();
-  document.getElementById("auth-modal").classList.add("open");
+  const dialog = document.getElementById("auth-modal");
+  const input = document.getElementById("token-input");
+  if (!dialog || !input) return;
+  input.value = getAuthToken();
+  if (!dialog.open) {
+    if (typeof dialog.showModal === "function") {
+      dialog.showModal();
+    } else {
+      dialog.setAttribute("open", "");
+    }
+  }
+  input.focus();
+  input.select();
 }
 
 function closeAuthModal() {
-  document.getElementById("auth-modal").classList.remove("open");
+  const dialog = document.getElementById("auth-modal");
+  if (!dialog || !dialog.open) return;
+  if (typeof dialog.close === "function") {
+    dialog.close();
+  } else {
+    dialog.removeAttribute("open");
+  }
 }
 
 function savePairingToken() {
@@ -303,7 +328,7 @@ function rebuildDeckTabs() {
     tab.dataset.profile = key;
     tab.textContent = label;
     tab.classList.toggle("active", key === currentProfileId);
-    tab.onclick = () => selectProfile(key);
+    tab.addEventListener("click", () => selectProfile(key));
     tabs.appendChild(tab);
   });
 }
@@ -425,7 +450,7 @@ function renderPage(pageIdx, dir = 0) {
       el.addEventListener("pointerup", release);
       el.addEventListener("pointerleave", release);
       el.addEventListener("pointercancel", release);
-      el.onclick = () => trigger(b.id, b.label, el);
+      el.addEventListener("click", () => trigger(b.id, b.label, el));
 
       grid.appendChild(el);
     });
@@ -444,6 +469,20 @@ function renderPage(pageIdx, dir = 0) {
   }
 }
 
+function isValidWsSubprotocolToken(token) {
+  return /^[A-Za-z0-9._~-]+$/.test(token);
+}
+
+function openSocketWithFallback(proto, token) {
+  const baseUrl = `${proto}://${location.host}/ws`;
+  if (isValidWsSubprotocolToken(token)) {
+    try {
+      return new WebSocket(baseUrl, ["pocket-deck", `pocket-deck.token.${token}`]);
+    } catch {}
+  }
+  return new WebSocket(`${baseUrl}?token=${encodeURIComponent(token)}`);
+}
+
 function connectWebSocket() {
   const token = getAuthToken();
   if (!token) {
@@ -451,13 +490,31 @@ function connectWebSocket() {
     return;
   }
   const proto = location.protocol === "https:" ? "wss" : "ws";
-  const ws = new WebSocket(`${proto}://${location.host}/ws?token=${encodeURIComponent(token)}`);
   const beacon = document.getElementById("live-beacon");
+  let ws;
+  try {
+    ws = openSocketWithFallback(proto, token);
+  } catch {
+    beacon?.classList.add("offline");
+    showToast("WebSocket connection failed", true);
+    const delay = wsReconnectDelay;
+    wsReconnectDelay = Math.min(WS_BACKOFF_MAX_MS, wsReconnectDelay * 2);
+    setTimeout(connectWebSocket, delay);
+    return;
+  }
 
-  ws.onopen = () => beacon.classList.remove("offline");
+  ws.onopen = () => {
+    beacon.classList.remove("offline");
+    wsReconnectDelay = WS_BACKOFF_MIN_MS;
+  };
   ws.onmessage = (ev) => {
-    const msg = JSON.parse(ev.data);
-    if (msg.type === "state" && msg.data) {
+    let msg;
+    try {
+      msg = JSON.parse(ev.data);
+    } catch {
+      return;
+    }
+    if (msg && msg.type === "state" && msg.data) {
       if (msg.data.audio) applyAudioState(msg.data.audio);
       if (msg.data.media) applyMediaState(msg.data.media);
       if (msg.data.telemetry) applyTelemetryState(msg.data.telemetry);
@@ -471,7 +528,9 @@ function connectWebSocket() {
       openAuthModal();
       return;
     }
-    setTimeout(connectWebSocket, 1500);
+    const delay = wsReconnectDelay;
+    wsReconnectDelay = Math.min(WS_BACKOFF_MAX_MS, wsReconnectDelay * 2);
+    setTimeout(connectWebSocket, delay);
   };
 }
 
@@ -491,7 +550,7 @@ async function trigger(id, label, el) {
     setTimeout(() => el.classList.remove("pressed"), 110);
   }
   try {
-    const res = await apiFetch(`/api/trigger/${id}`, { method: "POST" });
+    const res = await apiFetch(`/api/trigger/${encodeURIComponent(id)}`, { method: "POST" });
     if (res.status === 501) {
       flashTileAck(el, false);
       showToast("Not supported on this OS", true);
@@ -588,20 +647,61 @@ function setupVerticalFader() {
   const track = document.getElementById("fader-track");
   if (!track) return;
 
+  let lastSentAt = 0;
+  let lastSentPct = null;
+  let pendingPct = null;
+  let trailingTimer = null;
+  let inFlight = false;
+
+  const flushPending = () => {
+    if (inFlight || pendingPct === null) return;
+    if (pendingPct === lastSentPct) {
+      pendingPct = null;
+      return;
+    }
+    const elapsed = Date.now() - lastSentAt;
+    if (elapsed < VOL_THROTTLE_MS) {
+      if (!trailingTimer) {
+        trailingTimer = setTimeout(() => {
+          trailingTimer = null;
+          flushPending();
+        }, VOL_THROTTLE_MS - elapsed);
+      }
+      return;
+    }
+    const pctToSend = pendingPct;
+    pendingPct = null;
+    inFlight = true;
+    lastSentAt = Date.now();
+    lastSentPct = pctToSend;
+    apiFetch(`/api/volume/${pctToSend}`, { method: "POST" })
+      .catch(() => {})
+      .finally(() => {
+        inFlight = false;
+        if (pendingPct !== null && pendingPct !== lastSentPct) {
+          flushPending();
+        }
+      });
+  };
+
+  const scheduleVolume = (pct) => {
+    if (pct === lastSentPct && pendingPct === null) return;
+    pendingPct = pct;
+    flushPending();
+  };
+
   const updateFromPointer = (clientY) => {
     const rect = track.getBoundingClientRect();
     const ratio = (rect.bottom - clientY) / rect.height;
     const pct = setFaderUI(ratio * 100, false);
     track.classList.remove("muted-state");
-    clearTimeout(volThrottle);
-    volThrottle = setTimeout(async () => {
-      await apiFetch(`/api/volume/${pct}`, { method: "POST" }).catch(() => {});
-    }, 40);
+    scheduleVolume(pct);
   };
 
   track.addEventListener("pointerdown", (e) => {
     if (!audioSupported) return;
     isDraggingFader = true;
+    lastSentPct = null;
     track.classList.add("is-dragging");
     track.setPointerCapture(e.pointerId);
     vibrate(10);
@@ -614,6 +714,12 @@ function setupVerticalFader() {
     if (!isDraggingFader) return;
     isDraggingFader = false;
     track.classList.remove("is-dragging");
+    if (pendingPct !== null && pendingPct !== lastSentPct) {
+      clearTimeout(trailingTimer);
+      trailingTimer = null;
+      lastSentAt = 0;
+      flushPending();
+    }
     playClick(230);
   };
   track.addEventListener("pointerup", endDrag);
@@ -628,6 +734,73 @@ function setupVerticalFader() {
     },
     { passive: false }
   );
+
+  track.addEventListener("keydown", (e) => {
+    if (!audioSupported) return;
+    const current = Number(track.getAttribute("aria-valuenow") || 0);
+    if (e.key === "ArrowUp" || e.key === "ArrowRight") {
+      e.preventDefault();
+      e.stopPropagation();
+      trigger("vol_up", "Vol +", null);
+    } else if (e.key === "ArrowDown" || e.key === "ArrowLeft") {
+      e.preventDefault();
+      e.stopPropagation();
+      trigger("vol_down", "Vol -", null);
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      e.stopPropagation();
+      const pct = setFaderUI(0, false);
+      track.classList.remove("muted-state");
+      scheduleVolume(pct);
+    } else if (e.key === "End") {
+      e.preventDefault();
+      e.stopPropagation();
+      const pct = setFaderUI(100, false);
+      track.classList.remove("muted-state");
+      scheduleVolume(pct);
+    } else if (e.key === "PageUp") {
+      e.preventDefault();
+      e.stopPropagation();
+      const pct = setFaderUI(current + 10, false);
+      track.classList.remove("muted-state");
+      scheduleVolume(pct);
+    } else if (e.key === "PageDown") {
+      e.preventDefault();
+      e.stopPropagation();
+      const pct = setFaderUI(current - 10, false);
+      track.classList.remove("muted-state");
+      scheduleVolume(pct);
+    }
+  });
+}
+
+function setupStaticBindings() {
+  document.getElementById("profile-pill")?.addEventListener("click", toggleProfilePin);
+  document.getElementById("btn-telemetry")?.addEventListener("click", toggleTelemetryDrawer);
+  document.getElementById("btn-auth")?.addEventListener("click", openAuthModal);
+  document.getElementById("btn-fullscreen")?.addEventListener("click", toggleFullscreen);
+  document.getElementById("sfx-btn")?.addEventListener("click", toggleClickSfx);
+  document.getElementById("btn-mic")?.addEventListener("click", toggleMic);
+  document.getElementById("btn-output")?.addEventListener("click", switchOutput);
+  document.getElementById("btn-lang")?.addEventListener("click", cycleLanguage);
+
+  const volUp = document.getElementById("btn-vol-up");
+  volUp?.addEventListener("click", () => trigger("vol_up", "Vol +", volUp));
+  const volDown = document.getElementById("btn-vol-down");
+  volDown?.addEventListener("click", () => trigger("vol_down", "Vol -", volDown));
+  const muteBtn = document.getElementById("btn-mute");
+  muteBtn?.addEventListener("click", () => trigger("vol_mute", "Mute", muteBtn));
+  const playBtn = document.getElementById("btn-play");
+  playBtn?.addEventListener("click", () => trigger("media_play", "Play / Pause", playBtn));
+
+  document.getElementById("btn-auth-cancel")?.addEventListener("click", closeAuthModal);
+  document.getElementById("btn-auth-submit")?.addEventListener("click", savePairingToken);
+  document.getElementById("token-input")?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      savePairingToken();
+    }
+  });
 }
 
 function setupGesturesAndShortcuts() {
@@ -680,13 +853,16 @@ function setupGesturesAndShortcuts() {
   }, { passive: true });
 
   window.addEventListener("keydown", (e) => {
+    if (isAuthModalOpen()) return;
     if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
     if (e.key === "t" || e.key === "T") {
       toggleTelemetryDrawer();
     } else if (e.key === "ArrowUp") {
+      if (!audioSupported) return;
       e.preventDefault();
       trigger("vol_up", "Vol +", null);
     } else if (e.key === "ArrowDown") {
+      if (!audioSupported) return;
       e.preventDefault();
       trigger("vol_down", "Vol -", null);
     } else if (/^[1-9]$/.test(e.key)) {
@@ -699,7 +875,7 @@ function setupGesturesAndShortcuts() {
 
 function setAwakeBadge(active) {
   const badge = document.getElementById("awake-badge");
-  if (badge) badge.style.display = active ? "inline-flex" : "none";
+  if (badge) badge.classList.toggle("is-hidden", !active);
 }
 
 function enableAndroidKeepAwake() {
@@ -753,8 +929,7 @@ function enableAndroidKeepAwake() {
       video.loop = true;
       video.playsInline = true;
       video.setAttribute("playsinline", "");
-      video.style.cssText =
-        "position:fixed;bottom:0;right:0;width:2px;height:2px;opacity:0.01;pointer-events:none;";
+      video.className = "keep-awake-video";
       video.srcObject = stream;
       document.body.appendChild(video);
 
@@ -779,6 +954,7 @@ async function init() {
   bootstrapTokenFromUrl();
   updateClock();
   setInterval(updateClock, 1000);
+  setupStaticBindings();
   setupVerticalFader();
   setupGesturesAndShortcuts();
 

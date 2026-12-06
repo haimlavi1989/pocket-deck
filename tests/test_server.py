@@ -745,3 +745,150 @@ def test_system_monitor_loop_survives_unhandled_exception(
 
     assert calls >= 2
     assert "Unhandled error during system monitor tick" in caplog.text
+
+
+def test_security_headers_and_strict_csp(tmp_path: Path) -> None:
+    token_file = tmp_path / "token"
+    token_file.write_text(TEST_TOKEN, encoding="utf-8")
+    app = create_app(
+        settings=AppSettings(
+            config_path=tmp_path / "config.json",
+            token_file=token_file,
+            enable_monitor_loop=False,
+            print_banner=False,
+        )
+    )
+    with TestClient(app) as client:
+        res = client.get("/")
+        assert res.status_code == 200
+        assert res.headers["x-content-type-options"] == "nosniff"
+        assert res.headers["referrer-policy"] == "no-referrer"
+        assert res.headers["x-frame-options"] == "DENY"
+        assert "permissions-policy" in res.headers
+        csp = res.headers["content-security-policy"]
+        assert "script-src 'self'" in csp
+        assert "style-src 'self'" in csp
+        assert "connect-src 'self'" in csp
+        assert "ws:" not in csp
+        assert "wss:" not in csp
+        assert "unsafe-inline" not in csp
+        assert "onclick=" not in res.text
+        assert "style=" not in res.text
+        api_res = client.get("/api/config", headers=AUTH_HEADERS)
+        assert api_res.status_code == 200
+        assert api_res.headers["cache-control"] == "no-store"
+
+
+def test_websocket_subprotocol_auth(tmp_path: Path) -> None:
+    token_file = tmp_path / "token"
+    token_file.write_text(TEST_TOKEN, encoding="utf-8")
+    app = create_app(
+        settings=AppSettings(
+            config_path=tmp_path / "config.json",
+            token_file=token_file,
+            enable_monitor_loop=False,
+            print_banner=False,
+        )
+    )
+    with TestClient(app) as client:
+        with client.websocket_connect(
+            "/ws",
+            subprotocols=["pocket-deck", f"pocket-deck.token.{TEST_TOKEN}"],
+        ) as ws:
+            payload = json.loads(ws.receive_text())
+            assert payload["type"] == "state"
+        with pytest.raises(WebSocketDisconnect) as exc_info:
+            with client.websocket_connect(
+                "/ws",
+                subprotocols=["pocket-deck", "pocket-deck.token.wrong-token-value-123456"],
+            ) as ws:
+                ws.receive_text()
+        assert exc_info.value.code == 1008
+
+
+def test_uvicorn_loggers_redact_query_token(caplog: pytest.LogCaptureFixture) -> None:
+    from pocket_deck.security import install_uvicorn_token_redaction
+
+    install_uvicorn_token_redaction()
+    secret = "super_secret_pairing_token_123456"
+    for logger_name in ("uvicorn.access", "uvicorn.error"):
+        caplog.clear()
+        target = logging.getLogger(logger_name)
+        with caplog.at_level(logging.INFO, logger=logger_name):
+            target.info(
+                "WebSocket %s [accepted]",
+                f"/ws?token={secret}&foo=bar",
+            )
+        assert secret not in caplog.text
+        assert "token=[REDACTED]&foo=bar" in caplog.text
+
+
+def test_uvicorn_e2e_websocket_redacts_query_token(tmp_path: Path) -> None:
+    import socket
+
+    import uvicorn
+    import websockets
+
+    from pocket_deck.security import install_uvicorn_token_redaction
+
+    class _CaptureHandler(logging.Handler):
+        def __init__(self) -> None:
+            super().__init__()
+            self.lines: list[str] = []
+
+        def emit(self, record: logging.LogRecord) -> None:
+            self.lines.append(self.format(record))
+
+    secret = "e2e_uvicorn_secret_token_9876543210"
+    token_file = tmp_path / "token"
+    token_file.write_text(secret, encoding="utf-8")
+    app = create_app(
+        settings=AppSettings(
+            config_path=tmp_path / "config.json",
+            token_file=token_file,
+            enable_monitor_loop=False,
+            print_banner=False,
+        )
+    )
+
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+
+    install_uvicorn_token_redaction()
+    capture = _CaptureHandler()
+
+    async def _run() -> None:
+        config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="info")
+        server = uvicorn.Server(config)
+        task = asyncio.create_task(server.serve())
+        for _ in range(100):
+            if server.started:
+                break
+            await asyncio.sleep(0.05)
+        assert server.started
+        loggers = [logging.getLogger("uvicorn.access"), logging.getLogger("uvicorn.error")]
+        for lg in loggers:
+            lg.addHandler(capture)
+        try:
+            async with websockets.connect(f"ws://127.0.0.1:{port}/ws?token={secret}") as ws_query:
+                msg = json.loads(await ws_query.recv())
+                assert msg["type"] == "state"
+
+            async with websockets.connect(
+                f"ws://127.0.0.1:{port}/ws",
+                subprotocols=cast(Any, ["pocket-deck", f"pocket-deck.token.{secret}"]),
+            ) as ws_proto:
+                assert ws_proto.subprotocol == "pocket-deck"
+                msg2 = json.loads(await ws_proto.recv())
+                assert msg2["type"] == "state"
+        finally:
+            for lg in loggers:
+                lg.removeHandler(capture)
+            server.should_exit = True
+            await task
+
+    asyncio.run(_run())
+    joined = "\n".join(capture.lines)
+    assert secret not in joined
+    assert "token=[REDACTED]" in joined

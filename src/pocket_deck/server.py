@@ -8,7 +8,7 @@ from contextlib import ExitStack, asynccontextmanager, suppress
 from dataclasses import dataclass, field
 from importlib.resources import as_file, files
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi import Path as PathParam
@@ -355,6 +355,32 @@ def create_app(
     async def _unsupported_platform_handler(_: Request, exc: Exception) -> JSONResponse:
         return JSONResponse(status_code=501, content={"detail": str(exc)})
 
+    strict_csp = (
+        "default-src 'self'; "
+        "script-src 'self'; "
+        "style-src 'self'; "
+        "img-src 'self' data:; "
+        "connect-src 'self'; "
+        "frame-ancestors 'none'; "
+        "base-uri 'self'; "
+        "form-action 'self'"
+    )
+
+    @app.middleware("http")
+    async def add_security_headers(request: Request, call_next: Any) -> Any:
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault(
+            "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
+        )
+        if request.url.path.startswith("/api/"):
+            response.headers.setdefault("Cache-Control", "no-store")
+        if request.url.path not in {"/docs", "/redoc"}:
+            response.headers.setdefault("Content-Security-Policy", strict_csp)
+        return response
+
     if static_dir.exists():
         app.mount("/static", StaticFiles(directory=static_dir), name="static")
 
@@ -378,7 +404,8 @@ def create_app(
     async def websocket_endpoint(ws: WebSocket) -> None:
         if not await runtime.token_manager.authenticate_websocket(ws):
             return
-        await ws.accept()
+        subprotocol = runtime.token_manager.negotiate_ws_subprotocol(ws)
+        await ws.accept(subprotocol=subprotocol)
         runtime.clients.add(ws)
         try:
             await ws.send_text(runtime.serialize_state_envelope())
