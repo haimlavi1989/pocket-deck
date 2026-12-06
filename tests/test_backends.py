@@ -14,7 +14,7 @@ from pocket_deck.backends import (
     WindowsMediaBackend,
     build_default_backends,
 )
-from pocket_deck.models import (
+from pocket_deck.state import (
     AudioState,
     ForegroundApp,
     LanguageState,

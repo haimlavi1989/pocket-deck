@@ -629,7 +629,7 @@
       if (!ctx || !deckConfig) return;
       const nextProfile = ctx.active_profile || "default";
       const nextMode = ctx.mode || "auto";
-      autoProfileSupported = ctx.auto_supported !== false;
+      autoProfileSupported = ctx.supported !== false;
       currentContextMode = nextMode;
 
       const profileObj = deckConfig.profiles?.[nextProfile];

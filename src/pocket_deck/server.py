@@ -21,19 +21,19 @@ from pocket_deck.backends import (
     UnsupportedPlatformError,
     build_default_backends,
 )
-from pocket_deck.models import (
+from pocket_deck.models import DeckConfig
+from pocket_deck.paths import resolve_config_path
+from pocket_deck.registry import CommandRegistry, UnknownButtonError
+from pocket_deck.security import WILDCARD_HOSTS, TokenManager, resolve_pairing_host
+from pocket_deck.state import (
     AudioResponse,
     ContextResponse,
-    DeckConfig,
     ExecutionResult,
     ForegroundApp,
     LanguageResponse,
     StateEnvelope,
     SystemState,
 )
-from pocket_deck.paths import resolve_config_path
-from pocket_deck.registry import CommandRegistry, UnknownButtonError
-from pocket_deck.security import WILDCARD_HOSTS, TokenManager, resolve_pairing_host
 
 logger = logging.getLogger("pocket_deck.server")
 APP_VERSION: str = __version__
@@ -159,9 +159,9 @@ class AppRuntime:
         prev_profile = ctx.active_profile
         changed = False
 
-        auto_supported = bool(self.backends.monitor.supports_foreground)
-        if ctx.auto_supported != auto_supported:
-            ctx.auto_supported = auto_supported
+        supported = bool(self.backends.monitor.supports_foreground)
+        if ctx.supported != supported:
+            ctx.supported = supported
             changed = True
 
         if ctx.process != fg.process or ctx.title != fg.title:

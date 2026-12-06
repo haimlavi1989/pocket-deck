@@ -1,7 +1,7 @@
 import psutil
 
 from pocket_deck.backends.protocols import UnsupportedPlatformError
-from pocket_deck.models import (
+from pocket_deck.state import (
     AudioState,
     ForegroundApp,
     LanguageState,
