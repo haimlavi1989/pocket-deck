@@ -892,3 +892,45 @@ def test_uvicorn_e2e_websocket_redacts_query_token(tmp_path: Path) -> None:
     joined = "\n".join(capture.lines)
     assert secret not in joined
     assert "token=[REDACTED]" in joined
+
+
+def test_frontend_backend_contract() -> None:
+    import re
+    from pathlib import Path
+
+    from fastapi.routing import APIRoute
+
+    from pocket_deck.security import CUSTOM_CLIENT_HEADER
+    from pocket_deck.server import create_app
+
+    static_dir = Path(__file__).resolve().parents[1] / "src" / "pocket_deck" / "static"
+    app_js = (static_dir / "app.js").read_text(encoding="utf-8")
+    index_html = (static_dir / "index.html").read_text(encoding="utf-8")
+
+    # 1. Anti-CSRF header name and value must match security.py
+    expected_csrf = f'"X-PocketDeck-Client": "{CUSTOM_CLIENT_HEADER}"'
+    assert expected_csrf in app_js, f"Missing or mismatched anti-CSRF header: {expected_csrf}"
+
+    # 2. Every /api/... path referenced in app.js must match a registered FastAPI route
+    app = create_app()
+    registered_routes = {
+        re.sub(r"\{[^}]+\}", "{param}", route.path)
+        for route in app.routes
+        if isinstance(route, APIRoute) and route.path.startswith("/api/")
+    }
+    js_api_paths = {
+        re.sub(r"\$\{[^}]+\}", "{param}", m.group(1))
+        for m in re.finditer(r"""["'`](/api/[^"'`?]+)""", app_js)
+    }
+    assert js_api_paths, "Expected at least one /api/ path in app.js"
+    missing_routes = js_api_paths - registered_routes
+    assert not missing_routes, (
+        f"app.js references unregistered API routes: {sorted(missing_routes)}"
+    )
+
+    # 3. Every getElementById("...") in app.js must exist in index.html
+    html_ids = set(re.findall(r"""\bid=["']([^"']+)["']""", index_html))
+    js_ids = set(re.findall(r"""getElementById\(["']([^"']+)["']\)""", app_js))
+    assert js_ids, "Expected at least one getElementById call in app.js"
+    missing_ids = js_ids - html_ids
+    assert not missing_ids, f"app.js references missing HTML IDs: {sorted(missing_ids)}"
