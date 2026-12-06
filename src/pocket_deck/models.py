@@ -18,6 +18,7 @@ class ButtonConfig(BaseModel):
     sublabel: str | None = Field(default=None, max_length=16)
     icon: str = Field(default="zap", min_length=1, max_length=40)
     color: str = Field(default="#38bdf8", pattern=r"^#[0-9a-fA-F]{6}$")
+    layout: Literal["wide", "compact"] | None = None
     type: ActionType
     payload: list[str] | dict[str, str] | str | None = None
 

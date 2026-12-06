@@ -608,6 +608,11 @@ def test_unsupported_platform_controls_return_501_and_match_ws_contract(
             assert res.status_code == 501, f"Expected 501 for {endpoint}, got {res.status_code}"
 
         html = linux_client.get("/").text
+        css_res = linux_client.get("/static/styles.css")
+        js_res = linux_client.get("/static/app.js")
+        assert css_res.status_code == 200
+        assert js_res.status_code == 200
+        html = f"{html}\n{css_res.text}\n{js_res.text}"
         assert "control-unsupported" in html
         assert "res.status === 501" in html
 
