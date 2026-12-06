@@ -18,14 +18,14 @@ from pocket_deck.backends import (
     UnsupportedPlatformError,
     build_default_backends,
 )
-from pocket_deck.models import (
+from pocket_deck.server import APP_VERSION, AppRuntime, AppSettings, create_app
+from pocket_deck.state import (
     AudioState,
     ForegroundApp,
     LanguageState,
     MediaState,
     TelemetryState,
 )
-from pocket_deck.server import APP_VERSION, AppRuntime, AppSettings, create_app
 
 TEST_TOKEN = "local-unit-test-token-value"
 AUTH_HEADERS = {
@@ -47,7 +47,7 @@ WIRE_AUDIO_KEYS = {
 WIRE_MEDIA_KEYS = {"supported", "is_playing", "status", "title", "has_session"}
 WIRE_LANGUAGE_KEYS = {"supported", "current", "layouts"}
 WIRE_TELEMETRY_KEYS = {"cpu_percent", "ram_percent"}
-WIRE_CONTEXT_KEYS = {"process", "title", "active_profile", "mode", "auto_supported"}
+WIRE_CONTEXT_KEYS = {"supported", "process", "title", "active_profile", "mode"}
 
 FIXTURE_CONFIG: dict[str, Any] = {
     "grid": {"cols": 4, "rows": 3},
@@ -130,7 +130,7 @@ def _assert_wire_state_contract(payload: dict[str, Any]) -> None:
     assert isinstance(ctx["title"], str)
     assert isinstance(ctx["active_profile"], str)
     assert ctx["mode"] in {"auto", "manual"}
-    assert isinstance(ctx["auto_supported"], bool)
+    assert isinstance(ctx["supported"], bool)
 
 
 def _assert_wire_ws_envelope(msg: dict[str, Any]) -> None:
@@ -583,13 +583,13 @@ def test_unsupported_platform_controls_return_501_and_match_ws_contract(
         assert raw_state["media"]["supported"] is False
         assert raw_state["media"]["status"] == "unavailable"
         assert raw_state["language"]["supported"] is False
-        assert raw_state["context"]["auto_supported"] is False
+        assert raw_state["context"]["supported"] is False
 
         with linux_client.websocket_connect(f"/ws?token={TEST_TOKEN}") as ws:
             ws_msg = ws.receive_json()
             _assert_wire_ws_envelope(ws_msg)
             assert ws_msg["data"]["audio"]["supported"] is False
-            assert ws_msg["data"]["context"]["auto_supported"] is False
+            assert ws_msg["data"]["context"]["supported"] is False
 
         for endpoint in (
             "/api/volume/50",

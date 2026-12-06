@@ -8,7 +8,7 @@ from typing import Any, cast
 
 import psutil
 
-from pocket_deck.models import (
+from pocket_deck.state import (
     AudioState,
     ForegroundApp,
     LanguageState,

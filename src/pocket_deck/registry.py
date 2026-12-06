@@ -3,7 +3,8 @@ from collections.abc import Awaitable, Callable
 
 from pocket_deck.actions import execute_action
 from pocket_deck.backends.protocols import LanguageBackend
-from pocket_deck.models import ButtonConfig, DeckConfig, ExecutionResult
+from pocket_deck.models import ButtonConfig, DeckConfig
+from pocket_deck.state import ExecutionResult
 
 BuiltinHandler = Callable[[], Awaitable[ExecutionResult]]
 

@@ -1,6 +1,6 @@
 from typing import Protocol
 
-from pocket_deck.models import (
+from pocket_deck.state import (
     AudioState,
     ForegroundApp,
     LanguageState,
