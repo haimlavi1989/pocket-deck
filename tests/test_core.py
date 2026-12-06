@@ -287,3 +287,18 @@ def test_env_token_rejects_non_subprotocol_characters(
     valid_token = "Valid_Token-1234.5678~abcd"
     monkeypatch.setenv("POCKET_DECK_TOKEN", valid_token)
     assert mgr.get_or_create_token() == valid_token
+
+
+def test_cli_exits_with_code_2_on_invalid_env_token(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from pocket_deck import cli
+
+    monkeypatch.setenv("POCKET_DECK_TOKEN", "invalid/base64+token=value123456")
+    with pytest.raises(SystemExit) as exc_info:
+        cli.main(["--config", str(tmp_path / "config.json"), "--token-file", str(tmp_path / "tok")])
+    assert exc_info.value.code == 2
+    captured = capsys.readouterr()
+    assert "URL/WebSocket-safe characters" in captured.err

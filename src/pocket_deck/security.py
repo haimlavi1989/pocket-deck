@@ -17,6 +17,7 @@ CUSTOM_CLIENT_HEADER = "1"
 WS_SUBPROTOCOL_NAME = "pocket-deck"
 WS_TOKEN_SUBPROTOCOL_PREFIX = "pocket-deck.token."
 MIN_TOKEN_LENGTH = 24
+# Must stay in sync with isValidWsSubprotocolToken() in src/pocket_deck/static/app.js
 TOKEN_PATTERN = re.compile(r"^[A-Za-z0-9._~-]+$")
 WILDCARD_HOSTS = frozenset({"", "0.0.0.0", "::"})
 

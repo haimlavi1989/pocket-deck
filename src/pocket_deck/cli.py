@@ -9,7 +9,7 @@ from pathlib import Path
 import uvicorn
 
 from pocket_deck.paths import ensure_dir, resolve_config_path
-from pocket_deck.security import install_uvicorn_token_redaction
+from pocket_deck.security import TokenManager, install_uvicorn_token_redaction
 from pocket_deck.server import AppSettings, create_app
 
 
@@ -98,5 +98,10 @@ def main(argv: Sequence[str] | None = None) -> None:
         port=int(args.port),
         expose_docs=bool(args.expose_docs),
     )
+    try:
+        TokenManager(token_file=settings.token_file).get_or_create_token()
+    except ValueError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        raise SystemExit(2) from exc
     app = create_app(settings=settings)
     uvicorn.run(app, host=settings.bind_host, port=settings.port)
