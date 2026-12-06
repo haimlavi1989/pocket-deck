@@ -235,3 +235,17 @@ def test_token_manager_caches_file_token_in_memory(
     token_file.unlink()
     assert tm.get_or_create_token() == first
     assert tm.verify_token(first) is True
+
+
+def test_print_pairing_banner_outputs_url_and_qr_when_stdout_present(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from pocket_deck.security import TokenManager
+
+    tm = TokenManager(token_file=tmp_path / ".token")
+    tm.get_or_create_token()
+    tm.print_pairing_banner("192.168.1.25", port=8000, version="4.0.0.dev0")
+
+    out = capsys.readouterr().out
+    assert "http://192.168.1.25:8000/?token=" in out
+    assert "POCKET DECK v4.0.0.dev0" in out

@@ -44,7 +44,7 @@ jobs:
         run: mypy .
 
       - name: Run Test Suite
-        run: pytest -vv --tb=short
+        run: pytest -vv --tb=short --cov=pocket_deck --cov-report=term-missing --cov-fail-under=80
 
   packaging-smoke-test:
     runs-on: ${{ matrix.os }}

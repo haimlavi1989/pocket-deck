@@ -16,3 +16,4 @@ build/
 .pocket_deck_token
 .mypy_cache/
 /config.json
+.coverage
