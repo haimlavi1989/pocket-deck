@@ -3,1010 +3,178 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#04070B" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="theme-color" content="#04060b" />
   <link rel="manifest" href="/static/manifest.json" />
-  <title>Pocket Deck</title>
-  <script src="/static/vendor/lucide.min.js"></script>
-  <style>
-    :root {
-      --bg-void: #04060b;
-      --surface-panel: rgba(13, 18, 28, 0.78);
-      --key-top: #141b29;
-      --key-bottom: #090d15;
-      --border-hairline: rgba(255, 255, 255, 0.08);
-      --text-primary: #f8fafc;
-      --text-dim: #64748b;
-    }
-
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
-
-    html, body {
-      margin: 0; padding: 0; width: 100vw; height: 100dvh; overflow: hidden;
-      background-color: var(--bg-void); color: var(--text-primary);
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", sans-serif;
-    }
-
-    .studio-shell {
-      position: relative; width: 100vw; height: 100dvh;
-      display: flex; flex-direction: column;
-      background:
-        radial-gradient(circle at 18% 12%, rgba(56, 189, 248, 0.14), transparent 42%),
-        radial-gradient(circle at 82% 88%, rgba(99, 102, 241, 0.14), transparent 45%),
-        linear-gradient(160deg, #090d16 0%, #030509 100%);
-      padding-top: max(8px, env(safe-area-inset-top));
-      padding-bottom: max(8px, env(safe-area-inset-bottom));
-      padding-left: max(12px, env(safe-area-inset-left));
-      padding-right: max(12px, env(safe-area-inset-right));
-      gap: 8px;
-    }
-
-    .studio-shell::before {
-      content: ""; position: absolute; inset: 0;
-      background-image: radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px);
-      background-size: 18px 18px; pointer-events: none;
-    }
-
-    .topbar {
-      position: relative; z-index: 2; height: 26px;
-      display: flex; align-items: center; justify-content: space-between;
-      flex-shrink: 0; padding: 0 2px; gap: 6px;
-    }
-
-    .brand-cluster { display: flex; align-items: center; gap: 6px; min-width: 0; }
-
-    .live-beacon {
-      width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
-      background: #10b981; box-shadow: 0 0 10px #10b981, 0 0 20px rgba(16, 185, 129, 0.5);
-      transition: background 0.2s, box-shadow 0.2s;
-    }
-    .live-beacon.offline { background: #ef4444; box-shadow: 0 0 10px #ef4444; }
-
-    .brand-title { font-size: 11px; font-weight: 800; letter-spacing: 1.5px; color: #cbd5e1; white-space: nowrap; }
-    .brand-ver {
-      font-family: "JetBrains Mono", Consolas, monospace; font-size: 9px; font-weight: 700;
-      padding: 1px 6px; border-radius: 4px;
-      background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.28); color: #7dd3fc;
-    }
-
-    /* Interactive Context-Aware Profile Pill */
-    .profile-pill {
-      display: flex; align-items: center; gap: 5px;
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      background: rgba(56, 189, 248, 0.12);
-      color: #7dd3fc;
-      font-family: "JetBrains Mono", Consolas, monospace;
-      font-size: 9px; font-weight: 800; letter-spacing: 0.6px;
-      padding: 2px 8px; border-radius: 999px; cursor: pointer;
-      white-space: nowrap; transition: all 0.16s ease;
-    }
-    .profile-pill:active { transform: scale(0.95); }
-    .profile-pill.context-active {
-      background: rgba(16, 185, 129, 0.18);
-      border-color: rgba(16, 185, 129, 0.48);
-      color: #6ee7b7;
-      box-shadow: 0 0 10px rgba(16, 185, 129, 0.2);
-    }
-    .profile-pill.manual-pinned {
-      background: rgba(245, 158, 11, 0.18);
-      border-color: rgba(245, 158, 11, 0.48);
-      color: #fcd34d;
-    }
-
-    .deck-tabs {
-      display: flex; align-items: center; gap: 4px;
-      background: rgba(6, 9, 16, 0.85); border: 1px solid var(--border-hairline);
-      padding: 2px; border-radius: 999px; backdrop-filter: blur(10px);
-    }
-
-    .deck-tab {
-      border: none; background: transparent; color: var(--text-dim);
-      font-family: "JetBrains Mono", Consolas, monospace; font-size: 10px; font-weight: 700;
-      letter-spacing: 0.6px; padding: 3px 10px; border-radius: 999px; cursor: pointer;
-      transition: all 0.16s ease; white-space: nowrap;
-    }
-    .deck-tab.active {
-      background: linear-gradient(180deg, rgba(56, 189, 248, 0.24), rgba(59, 130, 246, 0.16));
-      color: #e0f2fe; box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.45), 0 0 12px rgba(56, 189, 248, 0.2);
-    }
-
-    .telemetry-right { display: flex; align-items: center; gap: 7px; }
-
-    /* Live CPU/RAM Telemetry Readout */
-    .sys-telemetry {
-      display: flex; align-items: center; gap: 5px;
-      background: rgba(6, 9, 16, 0.8);
-      border: 1px solid var(--border-hairline);
-      padding: 2px 8px; border-radius: 7px;
-      font-family: "JetBrains Mono", Consolas, monospace;
-      font-size: 9.5px; font-weight: 700; color: #94a3b8;
-      white-space: nowrap;
-    }
-    .sys-telemetry .load-warn { color: #fbbf24; }
-    .sys-telemetry .load-crit { color: #f87171; }
-    .tel-sep { opacity: 0.4; }
-
-    .clock-readout { font-family: "JetBrains Mono", Consolas, monospace; font-size: 11px; font-weight: 700; color: #94a3b8; }
-
-    .fs-btn {
-      width: 24px; height: 24px; border-radius: 7px;
-      background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border-hairline);
-      color: #94a3b8; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;
-    }
-
-    .workspace {
-      position: relative; z-index: 2; flex: 1;
-      display: grid; grid-template-columns: 1fr minmax(175px, 25%);
-      gap: 10px; min-height: 0; min-width: 0;
-    }
-
-    @media (orientation: portrait) {
-      .workspace { grid-template-columns: 1fr; grid-template-rows: 1fr 140px; }
-      .brand-title { display: none; }
-    }
-
-    .matrix-frame {
-      background: var(--surface-panel); border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 20px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 10px 28px rgba(0, 0, 0, 0.55);
-      padding: 9px; display: flex; min-height: 0; min-width: 0;
-    }
-
-    #grid {
-      flex: 1; display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      grid-template-rows: repeat(3, minmax(0, 1fr));
-      gap: 9px; min-height: 0; min-width: 0;
-    }
-
-    @media (orientation: portrait) {
-      #grid {
-        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-        grid-template-rows: repeat(4, minmax(0, 1fr)) !important;
-      }
-    }
-
-    .keycap {
-      position: relative;
-      background: linear-gradient(165deg, var(--key-top) 0%, var(--key-bottom) 100%);
-      border: 1px solid var(--accent-border, rgba(255, 255, 255, 0.09));
-      border-radius: 15px;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 -3px 0 rgba(0, 0, 0, 0.65), 0 5px 12px rgba(0, 0, 0, 0.5);
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: clamp(3px, 0.9vh, 6px); padding: 4px; cursor: pointer; overflow: hidden; min-height: 0; min-width: 0;
-      transition: transform 0.07s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.14s ease, box-shadow 0.14s ease;
-    }
-    .keycap::before {
-      content: ""; position: absolute; inset: 0;
-      background: radial-gradient(circle at 50% 28%, var(--accent-glow, rgba(56, 189, 248, 0.22)), transparent 72%);
-      pointer-events: none;
-    }
-    .keycap:active, .keycap.pressed {
-      transform: translateY(2.5px) scale(0.95);
-      border-color: var(--accent, #38bdf8);
-      box-shadow: inset 0 2px 14px var(--accent-glow, rgba(56, 189, 248, 0.35)), 0 0 18px var(--accent-glow, rgba(56, 189, 248, 0.4));
-    }
-
-    .key-led {
-      position: absolute; top: 7px; right: 8px; width: 4px; height: 4px; border-radius: 50%;
-      background: var(--accent, #38bdf8); opacity: 0.45;
-    }
-    .keycap.pressed .key-led { opacity: 1; transform: scale(1.4); box-shadow: 0 0 8px var(--accent, #38bdf8); }
-
-    .icon-well {
-      width: clamp(28px, 7.6vh, 42px); height: clamp(28px, 7.6vh, 42px); border-radius: 11px;
-      background: var(--accent-soft, rgba(56, 189, 248, 0.15));
-      border: 1px solid var(--accent-border, rgba(56, 189, 248, 0.35));
-      display: flex; align-items: center; justify-content: center; z-index: 1; flex-shrink: 0;
-    }
-    .icon-well svg { width: clamp(15px, 4vh, 21px); height: clamp(15px, 4vh, 21px); color: var(--accent, #38bdf8); stroke-width: 2.1; }
-    .key-label { font-size: clamp(11px, 2.6vh, 13px); font-weight: 600; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 92%; z-index: 1; }
-    .key-tag { font-family: "JetBrains Mono", Consolas, monospace; font-size: 8.5px; font-weight: 700; letter-spacing: 0.6px; color: var(--text-dim); z-index: 1; }
-    @media (max-height: 350px) { .key-tag { display: none; } }
-
-    .mixer-strip {
-      background: var(--surface-panel); border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 20px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 10px 28px rgba(0, 0, 0, 0.55);
-      padding: 9px; display: flex; flex-direction: column; gap: 7px; min-height: 0; min-width: 0;
-    }
-
-    .hw-cluster { display: flex; flex-direction: column; gap: 5px; flex-shrink: 0; }
-    .hw-switch {
-      height: 31px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.09);
-      background: linear-gradient(180deg, #182030 0%, #0e131e 100%);
-      color: var(--text-primary); padding: 0 9px;
-      display: flex; align-items: center; justify-content: space-between; gap: 6px; cursor: pointer;
-    }
-    .hw-switch:active { transform: scale(0.96); }
-    .hw-switch-left { display: flex; align-items: center; gap: 7px; min-width: 0; }
-    .hw-switch-left svg { width: 14px; height: 14px; color: #38bdf8; flex-shrink: 0; }
-    .hw-name { font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .hw-badge { font-family: "JetBrains Mono", Consolas, monospace; font-size: 9px; font-weight: 800; padding: 2px 6px; border-radius: 5px; background: rgba(16, 185, 129, 0.18); color: #6ee7b7; }
-    .hw-switch.mic-muted { background: linear-gradient(180deg, rgba(239, 68, 68, 0.26) 0%, rgba(127, 29, 29, 0.32) 100%); border-color: rgba(239, 68, 68, 0.65); }
-    .hw-switch.mic-muted svg { color: #f87171; }
-    .hw-switch.mic-muted .hw-badge { background: rgba(239, 68, 68, 0.35); color: #fecaca; }
-    .hw-switch.lang-alt { border-color: rgba(245, 158, 11, 0.55); background: linear-gradient(180deg, rgba(245, 158, 11, 0.16) 0%, #0e131e 100%); }
-    .hw-switch.lang-alt svg { color: #fbbf24; }
-    .hw-switch.lang-alt .hw-badge { background: rgba(245, 158, 11, 0.28); color: #fde68a; }
-
-    .fader-box { flex: 1; display: flex; gap: 7px; min-height: 0; }
-    .fader-track {
-      position: relative; flex: 1; background: #060911; border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 13px; box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.85);
-      overflow: hidden; cursor: ns-resize; touch-action: none;
-      display: flex; flex-direction: column; justify-content: space-between; padding: 8px 10px;
-    }
-    .fader-ticks {
-      position: absolute; inset: 8px 10px;
-      background-image: repeating-linear-gradient(to top, rgba(255, 255, 255, 0.12) 0px, rgba(255, 255, 255, 0.12) 1px, transparent 1px, transparent 8px);
-      pointer-events: none; z-index: 1;
-    }
-    .fader-fill {
-      position: absolute; left: 0; right: 0; bottom: 0; height: 65%;
-      background: linear-gradient(to top, rgba(59, 130, 246, 0.35) 0%, rgba(56, 189, 248, 0.62) 100%);
-      border-top: 2px solid #7dd3fc; box-shadow: 0 -4px 16px rgba(56, 189, 248, 0.45);
-      pointer-events: none; transition: height 0.06s linear;
-    }
-    .fader-track.muted-state .fader-fill { background: linear-gradient(to top, rgba(239, 68, 68, 0.25), rgba(239, 68, 68, 0.45)); border-top-color: #f87171; box-shadow: none; }
-    .fader-meta { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; pointer-events: none; }
-    .fader-label { font-family: "JetBrains Mono", Consolas, monospace; font-size: 9px; font-weight: 800; letter-spacing: 1px; color: #94a3b8; }
-    .fader-val { position: relative; z-index: 2; font-family: "JetBrains Mono", Consolas, monospace; font-size: 18px; font-weight: 800; color: #f8fafc; pointer-events: none; }
-
-    .fader-steps { width: 36px; display: flex; flex-direction: column; gap: 6px; }
-    .step-btn {
-      flex: 1; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.08);
-      background: linear-gradient(180deg, #182030 0%, #0e131e 100%);
-      color: #93c5fd; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;
-    }
-    .step-btn svg { width: 16px; height: 16px; }
-
-    .transport-row { height: 38px; display: grid; grid-template-columns: 1fr 1.35fr; gap: 6px; flex-shrink: 0; }
-    .trans-btn {
-      border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.08);
-      background: linear-gradient(180deg, #182030 0%, #0e131e 100%);
-      color: var(--text-primary); display: flex; align-items: center; justify-content: center;
-      gap: 5px; font-size: 11px; font-weight: 700; cursor: pointer; padding: 0 6px;
-    }
-    .trans-btn svg { width: 15px; height: 15px; flex-shrink: 0; }
-    .trans-btn.mute-key svg { color: #f87171; }
-    .trans-btn.mute-key.active-mute { background: rgba(239, 68, 68, 0.25); border-color: rgba(239, 68, 68, 0.65); color: #fecaca; }
-    .trans-btn.play-key { background: linear-gradient(180deg, #182030 0%, #0e131e 100%); border-color: rgba(255, 255, 255, 0.12); color: #cbd5e1; }
-    .trans-btn.play-key svg { color: #38bdf8; }
-    .trans-btn.play-key.is-playing { background: linear-gradient(180deg, rgba(16, 185, 129, 0.28) 0%, rgba(16, 185, 129, 0.14) 100%); border-color: rgba(16, 185, 129, 0.65); color: #a7f3d0; }
-    .trans-btn.play-key.is-playing svg { color: #34d399; }
-
-    .auth-overlay {
-      position: fixed; inset: 0; z-index: 200;
-      background: rgba(3, 5, 10, 0.92); backdrop-filter: blur(12px);
-      display: none; align-items: center; justify-content: center; padding: 16px;
-    }
-    .auth-overlay.open { display: flex; }
-    .auth-card {
-      width: min(380px, 100%); background: #0f1623;
-      border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 18px;
-      padding: 18px; display: flex; flex-direction: column; gap: 10px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8);
-    }
-    .auth-card h3 { margin: 0; font-size: 15px; color: #f8fafc; }
-    .auth-card p { margin: 0; font-size: 12px; color: #94a3b8; line-height: 1.4; }
-    .auth-input {
-      width: 100%; padding: 9px 12px; border-radius: 10px;
-      border: 1px solid rgba(255, 255, 255, 0.14); background: #060911;
-      color: #f8fafc; font-family: "JetBrains Mono", Consolas, monospace; font-size: 12px;
-      user-select: text;
-    }
-    .auth-submit {
-      padding: 9px 14px; border-radius: 10px; border: none;
-      background: #0284c7; color: #fff; font-weight: 700; font-size: 12px; cursor: pointer;
-    }
-
-    .control-unsupported,
-    .hw-switch:disabled,
-    .step-btn:disabled,
-    .trans-btn:disabled {
-      opacity: 0.36;
-      cursor: not-allowed;
-      filter: grayscale(0.65);
-    }
-    .fader-track.control-unsupported {
-      pointer-events: none;
-    }
-
-    #toast {
-      position: fixed; top: 34px; left: 50%; transform: translateX(-50%) translateY(-8px);
-      background: rgba(10, 15, 26, 0.96); border: 1px solid rgba(56, 189, 248, 0.5);
-      color: #f1f5f9; padding: 4px 14px; border-radius: 999px; font-size: 11px; font-weight: 600;
-      opacity: 0; pointer-events: none; transition: opacity 0.14s ease, transform 0.14s ease; z-index: 99;
-    }
-    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-  </style>
+  <title>POCKET DECK — Technical Bento 3-6-3</title>
+  <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
-  <div class="studio-shell">
-    <header class="topbar">
-      <div class="brand-cluster">
-        <span id="live-beacon" class="live-beacon"></span>
-        <span class="brand-title">POCKET DECK</span>
-        <button id="profile-pill" class="profile-pill" onclick="cycleProfileMode()" title="Tap to switch profile or return to AUTO">
-          <span id="profile-label">AUTO · DEFAULT</span>
-        </button>
-        <span id="awake-badge" class="brand-ver" style="display:none;color:#6ee7b7;border-color:rgba(16,185,129,0.4);background:rgba(16,185,129,0.14);">AWAKE</span>
+  <main class="deck-frame" id="deck-frame">
+    <!-- Subtle '+' technical corner crosshairs -->
+    <span class="ch ch-tl" aria-hidden="true"></span>
+    <span class="ch ch-tr" aria-hidden="true"></span>
+    <span class="ch ch-bl" aria-hidden="true"></span>
+    <span class="ch ch-br" aria-hidden="true"></span>
+
+    <!-- Top Header Bar -->
+    <header class="top-bar" id="top-header">
+      <div class="tb-left">
+        <div class="brand">
+          <span class="conn-dot offline" id="live-beacon" title="WebSocket status"></span>
+          <span class="brand-title">POCKET DECK</span>
+          <span class="brand-tag" id="deck-index-tag">// 01</span>
+        </div>
       </div>
 
-      <div id="deck-tabs" class="deck-tabs"></div>
+      <nav class="tab-bar" id="deck-tabs" aria-label="Deck Profiles"></nav>
 
-      <div class="telemetry-right">
-        <div class="sys-telemetry" title="PC CPU & RAM Utilization">
-          <span id="cpu-stat">CPU --%</span>
-          <span class="tel-sep">·</span>
-          <span id="ram-stat">RAM --%</span>
-        </div>
-        <span id="clock" class="clock-readout">--:--</span>
-        <button class="fs-btn" onclick="openAuthModal()" title="Pairing Token">
-          <i data-lucide="key-round" style="width:12px;height:12px"></i>
+      <div class="tb-right">
+        <button class="auto-pill" id="profile-pill" onclick="toggleProfilePin()" title="Toggle Auto-Switch Profile">
+          <span id="profile-label">AUTO &middot; DEFAULT</span>
         </button>
-        <button class="fs-btn" onclick="toggleFullscreen()" title="Fullscreen">
-          <i data-lucide="maximize-2" style="width:12px;height:12px"></i>
+
+        <button class="drawer-toggle" id="btn-telemetry" onclick="toggleTelemetryDrawer()" title="Toggle Telemetry Drawer (T)" aria-expanded="false" aria-controls="telemetry-drawer">
+          <span id="telemetry-cpu-mini">CPU --%</span>
+          <i class="chevron-icon" data-lucide="chevron-down"></i>
+        </button>
+
+        <button class="header-icon-btn" onclick="openAuthModal()" title="Pairing Token" aria-label="Pairing Token">
+          <i data-lucide="key-round"></i>
+        </button>
+
+        <button class="header-icon-btn" onclick="toggleFullscreen()" title="Fullscreen" aria-label="Fullscreen">
+          <i data-lucide="maximize-2"></i>
         </button>
       </div>
     </header>
 
-    <div class="workspace">
-      <section class="matrix-frame" id="matrix-frame">
-        <main id="grid"></main>
+    <!-- Deck Body (Telemetry Drawer Overlay + Split Area) -->
+    <div class="deck-body">
+      <div class="deck-toast" id="toast" role="status" aria-live="polite"></div>
+
+      <section class="telemetry-drawer" id="telemetry-drawer" aria-label="System Telemetry" aria-hidden="true">
+        <div class="drawer-clock-block">
+          <div class="drawer-clock" id="clock">--:--:--</div>
+          <div class="drawer-app-label">ACTIVE WIN: <strong id="active-app-name">Desktop</strong></div>
+        </div>
+
+        <div class="drawer-meters">
+          <div class="meter-row">
+            <div class="meter-head">
+              <span>CPU LOAD</span>
+              <strong id="cpu-stat">0%</strong>
+            </div>
+            <div class="meter-track">
+              <div class="meter-fill meter-cpu" id="cpu-bar-fill" style="width: 0%;"></div>
+            </div>
+          </div>
+          <div class="meter-row">
+            <div class="meter-head">
+              <span>MEMORY</span>
+              <strong id="ram-stat">0%</strong>
+            </div>
+            <div class="meter-track">
+              <div class="meter-fill meter-ram" id="ram-bar-fill" style="width: 0%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="drawer-actions">
+          <span class="drawer-btn is-on" id="awake-badge" style="display: none;">Wake Lock: ON</span>
+          <button class="drawer-btn is-on" id="sfx-btn" type="button" onclick="toggleClickSfx()">Click SFX: ON</button>
+        </div>
       </section>
 
-      <aside class="mixer-strip">
-        <div class="hw-cluster">
-          <button id="btn-mic" class="hw-switch" onclick="toggleMic()">
-            <div class="hw-switch-left">
-              <i data-lucide="mic"></i>
-              <span class="hw-name">Mic</span>
-            </div>
-            <span id="mic-badge" class="hw-badge">LIVE</span>
+      <!-- Main Split Area (73% Bento 3-6-3 Grid | 27% Hardware Sidebar) -->
+      <div class="split-area">
+        <div class="bento-viewport" id="matrix-frame" aria-label="Action Grid">
+          <div class="bento-grid" id="grid"></div>
+        </div>
+
+        <aside class="sidebar" aria-label="Hardware Controls">
+          <button class="side-row side-mic" id="btn-mic" type="button" onclick="toggleMic()" title="Toggle Microphone Mute">
+            <span class="side-left">
+              <span class="side-ico" id="mic-icon-wrap"><i data-lucide="mic"></i></span>
+              <span>Mic</span>
+            </span>
+            <span class="side-badge" id="mic-badge">
+              <span class="live-pip"></span>
+              <span id="mic-badge-text">LIVE</span>
+            </span>
           </button>
 
-          <button id="btn-output" class="hw-switch" onclick="switchOutput()">
-            <div class="hw-switch-left">
-              <i data-lucide="headphones"></i>
-              <span id="output-name" class="hw-name">Speakers</span>
-            </div>
-            <span class="hw-badge" style="background:rgba(56,189,248,0.16);color:#7dd3fc;">OUT</span>
+          <button class="side-row" id="btn-output" type="button" onclick="switchOutput()" title="Switch Audio Output">
+            <span class="side-left">
+              <span class="side-ico"><i data-lucide="headphones"></i></span>
+              <span>Output</span>
+            </span>
+            <span class="side-badge" id="output-name">SPEAKER</span>
           </button>
 
-          <div class="hw-cluster">
-            <button id="btn-lang" class="hw-switch" onclick="cycleLanguage()" title="Switch Keyboard Layout">
-              <div class="hw-switch-left">
-                <i data-lucide="languages"></i>
-                <span class="hw-name">Keyboard</span>
+          <button class="side-row side-kb" id="btn-lang" type="button" onclick="cycleLanguage()" title="Switch Keyboard Layout">
+            <span class="side-left">
+              <span class="side-ico"><i data-lucide="globe"></i></span>
+              <span>Keyboard</span>
+            </span>
+            <span class="side-badge" id="lang-badge">EN</span>
+          </button>
+
+          <div class="vol-module">
+            <div class="vol-fader" id="fader-track" role="slider" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" tabindex="0">
+              <div class="vol-ticks" aria-hidden="true">
+                <span></span><span></span><span></span><span></span><span></span>
+                <span></span><span></span><span></span><span></span><span></span>
               </div>
-              <span id="lang-badge" class="hw-badge" style="background:rgba(167,139,250,0.2);color:#ddd6fe;">EN</span>
-            </button>
-          </div>
-
-        </div>
-
-        <div class="fader-box">
-          <div id="fader-track" class="fader-track">
-            <div class="fader-ticks"></div>
-            <div id="fader-fill" class="fader-fill"></div>
-            <div class="fader-meta">
-              <span class="fader-label">VOL</span>
-              <i data-lucide="volume-2" style="width:13px;height:13px;color:#7dd3fc"></i>
+              <div class="vol-fill" id="fader-fill" style="height: 50%;">
+                <div class="vol-laser"></div>
+              </div>
+              <div class="vol-head">
+                <span class="vol-lbl">VOL</span>
+                <span class="vol-ico" id="vol-icon-wrap"><i data-lucide="volume-2"></i></span>
+              </div>
+              <div class="vol-pct" id="fader-val">50%</div>
             </div>
-            <div id="fader-val" class="fader-val">65%</div>
+
+            <div class="vol-steps">
+              <button class="vol-step" id="btn-vol-up" type="button" onclick="trigger('vol_up', 'Vol +', this)" aria-label="Volume Up">+</button>
+              <button class="vol-step" id="btn-vol-down" type="button" onclick="trigger('vol_down', 'Vol -', this)" aria-label="Volume Down">&minus;</button>
+            </div>
           </div>
 
-          <div class="fader-steps">
-            <button id="btn-vol-up" class="step-btn" onclick="trigger('vol_up', 'Vol +', this)" title="Volume Up">
-              <i data-lucide="plus"></i>
+          <div class="side-bottom">
+            <button class="side-row side-mini side-mute" id="btn-mute" type="button" onclick="trigger('vol_mute', 'Mute', this)" title="Toggle Mute">
+              <i data-lucide="volume-x"></i>
+              <span>Mute</span>
             </button>
-            <button id="btn-vol-down" class="step-btn" onclick="trigger('vol_down', 'Vol -', this)" title="Volume Down">
-              <i data-lucide="minus"></i>
+            <button class="side-row side-mini side-pause" id="btn-play" type="button" onclick="trigger('media_play', 'Play / Pause', this)" title="Play / Pause">
+              <span class="side-ico" id="play-icon-wrap"><i data-lucide="play"></i></span>
+              <span id="play-label">Play</span>
             </button>
           </div>
-        </div>
-
-        <div class="transport-row">
-          <button id="btn-mute" class="trans-btn mute-key" onclick="trigger('vol_mute', 'Mute', this)">
-            <i data-lucide="volume-x"></i>
-            <span>Mute</span>
-          </button>
-          <button id="btn-play" class="trans-btn play-key" onclick="trigger('media_play', 'Play / Pause', this)">
-            <span id="play-icon-wrap" style="display:flex;align-items:center;"><i data-lucide="play"></i></span>
-            <span id="play-label">Play</span>
-          </button>
-        </div>
-      </aside>
+        </aside>
+      </div>
     </div>
-  </div>
+  </main>
 
-  <div id="auth-modal" class="auth-overlay">
+  <div class="auth-modal" id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title">
     <div class="auth-card">
-      <h3>Device Pairing Required</h3>
-      <p>Scan the QR code printed in your PC terminal, or paste the token from <code>.pocket_deck_token</code> below:</p>
-      <input id="token-input" class="auth-input" type="password" placeholder="Paste pairing token..." />
-      <button class="auth-submit" onclick="savePairingToken()">Connect Device</button>
+      <div class="auth-head">
+        <i data-lucide="shield-check"></i>
+        <h2 id="auth-title">Device Pairing</h2>
+      </div>
+      <p class="auth-desc">Enter the pairing token shown in the Pocket Deck terminal.</p>
+      <input class="auth-input" id="token-input" type="password" autocomplete="off" placeholder="Paste pairing token..." />
+      <div class="auth-actions">
+        <button class="auth-cancel" type="button" onclick="closeAuthModal()">Cancel</button>
+        <button class="auth-submit" type="button" onclick="savePairingToken()">Connect Device</button>
+      </div>
     </div>
   </div>
 
-  <div id="toast"></div>
-
-  <script>
-    const TOKEN_STORAGE_KEY = "pocket_deck_token";
-    let deckConfig = null;
-    let activeButtons = [];
-    let currentProfileId = "";
-    let currentContextMode = "auto";
-    let gridCfg = { cols: 4, rows: 3 };
-    let currentPage = 0;
-    let totalPages = 1;
-    let isDraggingFader = false;
-    let toastTimer = null;
-    let volThrottle = null;
-    let audioSupported = true;
-    let mediaSupported = true;
-    let languageSupported = true;
-    let autoProfileSupported = true;
-
-    function safeIconName(name, fallback = "zap") {
-      const clean = String(name || "").trim().toLowerCase();
-      return /^[a-z0-9-]+$/.test(clean) ? clean : fallback;
-    }
-    function bootstrapTokenFromUrl() {
-      const params = new URLSearchParams(window.location.search);
-      const urlToken = params.get("token");
-      if (urlToken) {
-        localStorage.setItem(TOKEN_STORAGE_KEY, urlToken.trim());
-        window.history.replaceState({}, document.title, window.location.pathname);
-      }
-    }
-
-    function getAuthToken() {
-      return localStorage.getItem(TOKEN_STORAGE_KEY) || "";
-    }
-
-    function openAuthModal() {
-      document.getElementById("token-input").value = getAuthToken();
-      document.getElementById("auth-modal").classList.add("open");
-    }
-
-    function savePairingToken() {
-      const val = document.getElementById("token-input").value.trim();
-      if (!val) return;
-      localStorage.setItem(TOKEN_STORAGE_KEY, val);
-      document.getElementById("auth-modal").classList.remove("open");
-      window.location.reload();
-    }
-
-    async function apiFetch(url, options = {}) {
-      const token = getAuthToken();
-      const headers = {
-        ...(options.headers || {}),
-        "Authorization": `Bearer ${token}`,
-        "X-PocketDeck-Client": "1",
-      };
-      const res = await fetch(url, { ...options, headers });
-      if (res.status === 401) {
-        openAuthModal();
-        throw new Error("Unauthorized");
-      }
-      return res;
-    }
-
-    function hexToRgba(hex, alpha) {
-      const clean = (hex || "#38bdf8").replace("#", "");
-      const full = clean.length === 3 ? clean.split("").map(c => c + c).join("") : clean;
-      const num = parseInt(full, 16);
-      return `rgba(${(num >> 16) & 255}, ${(num >> 8) & 255}, ${num & 255}, ${alpha})`;
-    }
-
-    function showToast(msg, isErr = false) {
-      const el = document.getElementById("toast");
-      el.textContent = msg;
-      el.style.borderColor = isErr ? "rgba(239, 68, 68, 0.7)" : "rgba(56, 189, 248, 0.55)";
-      el.classList.add("show");
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => el.classList.remove("show"), 1000);
-    }
-
-    function toggleFullscreen() {
-      if (!document.fullscreenElement) {
-        document.documentElement.requestFullscreen?.().catch(() => {});
-      } else {
-        document.exitFullscreen?.().catch(() => {});
-      }
-    }
-
-    function updateClock() {
-      document.getElementById("clock").textContent = new Date().toLocaleTimeString([], {
-        hour: "2-digit", minute: "2-digit", hour12: false
-      });
-    }
-
-    function setFaderUI(pct) {
-      const clamped = Math.max(0, Math.min(100, Math.round(pct)));
-      document.getElementById("fader-fill").style.height = `${clamped}%`;
-      document.getElementById("fader-val").textContent = `${clamped}%`;
-      return clamped;
-    }
-
-    function setControlSupported(el, supported, unsupportedTitle) {
-      if (!el) return;
-      if ("disabled" in el) el.disabled = !supported;
-      el.classList.toggle("control-unsupported", !supported);
-      el.setAttribute("aria-disabled", supported ? "false" : "true");
-      if (!supported && unsupportedTitle) {
-        el.title = unsupportedTitle;
-      }
-    }
-
-    function applyAudioState(aud) {
-      if (!aud) return;
-      const supported = aud.supported !== false;
-      audioSupported = supported;
-      const reason = "Audio control is not supported on this OS";
-
-      const faderTrack = document.getElementById("fader-track");
-      setControlSupported(faderTrack, supported, reason);
-      setControlSupported(document.getElementById("btn-mic"), supported, reason);
-      setControlSupported(document.getElementById("btn-output"), supported, reason);
-      setControlSupported(document.getElementById("btn-mute"), supported, reason);
-      setControlSupported(document.getElementById("btn-vol-up"), supported, reason);
-      setControlSupported(document.getElementById("btn-vol-down"), supported, reason);
-
-      if (!supported) {
-        document.getElementById("fader-fill").style.height = "0%";
-        document.getElementById("fader-val").textContent = "N/A";
-        document.getElementById("btn-mute").classList.remove("active-mute");
-        faderTrack.classList.remove("muted-state");
-        document.getElementById("btn-mic").classList.remove("mic-muted");
-        document.getElementById("mic-badge").textContent = "N/A";
-        document.getElementById("output-name").textContent = "Unavailable";
-        return;
-      }
-
-      if (typeof aud.volume === "number" && !isDraggingFader) {
-        setFaderUI(aud.volume);
-      }
-      const muted = Boolean(aud.muted);
-      document.getElementById("btn-mute").classList.toggle("active-mute", muted);
-      faderTrack.classList.toggle("muted-state", muted);
-
-      const micMuted = Boolean(aud.mic_muted);
-      document.getElementById("btn-mic").classList.toggle("mic-muted", micMuted);
-      document.getElementById("mic-badge").textContent = micMuted ? "MUTED" : "LIVE";
-
-      if (aud.output_device) {
-        const shortName = aud.output_device.split("(")[0].trim();
-        document.getElementById("output-name").textContent = shortName || aud.output_device;
-      }
-    }
-
-    function applyMediaState(med) {
-      if (!med) return;
-      const supported = med.supported !== false;
-      mediaSupported = supported;
-      const btn = document.getElementById("btn-play");
-      const label = document.getElementById("play-label");
-      const iconWrap = document.getElementById("play-icon-wrap");
-
-      setControlSupported(btn, supported, "Media control is not supported on this OS");
-      if (!supported) {
-        btn.classList.remove("is-playing");
-        label.textContent = "N/A";
-        const icon = document.createElement("i");
-        icon.setAttribute("data-lucide", "play");
-        iconWrap.replaceChildren(icon);
-        if (window.lucide) lucide.createIcons();
-        return;
-      }
-
-      const playing = Boolean(med.is_playing);
-      btn.classList.toggle("is-playing", playing);
-      label.textContent = playing ? "Pause" : "Play";
-      const icon = document.createElement("i");
-      icon.setAttribute("data-lucide", playing ? "pause" : "play");
-      iconWrap.replaceChildren(icon);
-      if (window.lucide) lucide.createIcons();
-    }
-
-    function applyTelemetryState(tel) {
-      if (!tel) return;
-      const cpuEl = document.getElementById("cpu-stat");
-      const ramEl = document.getElementById("ram-stat");
-      const cpu = Number(tel.cpu_percent ?? 0);
-      const ram = Number(tel.ram_percent ?? 0);
-
-      cpuEl.textContent = `CPU ${cpu}%`;
-      ramEl.textContent = `RAM ${ram}%`;
-
-      cpuEl.className = cpu >= 90 ? "load-crit" : (cpu >= 75 ? "load-warn" : "");
-      ramEl.className = ram >= 90 ? "load-crit" : (ram >= 75 ? "load-warn" : "");
-    }
-
-    function applyContextState(ctx) {
-      if (!ctx || !deckConfig) return;
-      const nextProfile = ctx.active_profile || "default";
-      const nextMode = ctx.mode || "auto";
-      autoProfileSupported = ctx.supported !== false;
-      currentContextMode = nextMode;
-
-      const profileObj = deckConfig.profiles?.[nextProfile];
-      const displayLabel = profileObj ? profileObj.label : "DEFAULT";
-      const prefix = nextMode === "manual" ? "PIN" : (autoProfileSupported ? "AUTO" : "STATIC");
-
-      const pill = document.getElementById("profile-pill");
-      document.getElementById("profile-label").textContent = `${prefix} \u00b7 ${displayLabel}`;
-      pill.title = autoProfileSupported
-        ? "Tap to switch profile or return to AUTO"
-        : "Auto window detection unavailable on this OS - tap to switch profiles manually";
-      pill.classList.toggle("context-active", autoProfileSupported && nextMode === "auto" && nextProfile !== "default");
-      pill.classList.toggle("manual-pinned", nextMode === "manual");
-
-      if (nextProfile !== currentProfileId) {
-        currentProfileId = nextProfile;
-        activeButtons = profileObj ? profileObj.buttons : (deckConfig.buttons || []);
-        rebuildDeckTabs();
-        renderPage(0);
-      }
-    }
-
-    async function cycleProfileMode() {
-      if (!deckConfig) return;
-      if (navigator.vibrate) navigator.vibrate(25);
-      const profileNames = Object.keys(deckConfig.profiles || {});
-      const keys = autoProfileSupported
-        ? ["auto", "default", ...profileNames]
-        : ["default", ...profileNames];
-      const currentKey = (autoProfileSupported && currentContextMode === "auto") ? "auto" : currentProfileId;
-      const nextKey = keys[(keys.indexOf(currentKey) + 1) % keys.length];
-
-      const res = await apiFetch(`/api/context/profile/${encodeURIComponent(nextKey)}`, { method: "POST" }).catch(() => null);
-      if (res && res.ok) {
-        const data = await res.json();
-        applyContextState(data.context);
-        showToast(`Profile: ${nextKey.toUpperCase()}`);
-      }
-    }
-
-    function connectWebSocket() {
-      const token = getAuthToken();
-      if (!token) {
-        openAuthModal();
-        return;
-      }
-      const proto = location.protocol === "https:" ? "wss" : "ws";
-      const ws = new WebSocket(`${proto}://${location.host}/ws?token=${encodeURIComponent(token)}`);
-      const beacon = document.getElementById("live-beacon");
-
-      ws.onopen = () => beacon.classList.remove("offline");
-      ws.onmessage = (ev) => {
-        const msg = JSON.parse(ev.data);
-        if (msg.type === "state" && msg.data) {
-          if (msg.data.audio) applyAudioState(msg.data.audio);
-          if (msg.data.media) applyMediaState(msg.data.media);
-          if (msg.data.telemetry) applyTelemetryState(msg.data.telemetry);
-          if (msg.data.context) applyContextState(msg.data.context);
-          if (msg.data.language) applyLanguageState(msg.data.language);
-        }
-      };
-      ws.onclose = (ev) => {
-        beacon.classList.add("offline");
-        if (ev.code === 1008) {
-          openAuthModal();
-          return;
-        }
-        setTimeout(connectWebSocket, 1500);
-      };
-    }
-
-    async function trigger(id, label, el) {
-      if (el && el.disabled) return;
-      if (navigator.vibrate) navigator.vibrate(25);
-      if (el) {
-        el.classList.add("pressed");
-        setTimeout(() => el.classList.remove("pressed"), 140);
-      }
-      try {
-        const res = await apiFetch(`/api/trigger/${id}`, { method: "POST" });
-        if (res.status === 501) {
-          showToast("Not supported on this OS", true);
-          return;
-        }
-        if (!res.ok) throw new Error();
-        const data = await res.json();
-        if (data.audio) applyAudioState(data.audio);
-        if (data.media) {
-          applyMediaState(data.media);
-          showToast(data.media.is_playing ? "\u25b6 Playing" : "\u23f8 Paused");
-          return;
-        }
-        showToast(`\u2713 ${label}`);
-      } catch {
-        showToast(`\u2715 ${label}`, true);
-      }
-    }
-
-    async function toggleMic() {
-      if (!audioSupported) return;
-      if (navigator.vibrate) navigator.vibrate(30);
-      const res = await apiFetch("/api/audio/mic-mute", { method: "POST" }).catch(() => null);
-      if (!res) return;
-      if (res.status === 501) {
-        showToast("Not supported on this OS", true);
-        return;
-      }
-      if (res.ok) {
-        const data = await res.json();
-        applyAudioState(data.audio);
-        showToast(data.audio.mic_muted ? "Mic Muted" : "Mic Live");
-      }
-    }
-
-    async function switchOutput() {
-      if (!audioSupported) return;
-      if (navigator.vibrate) navigator.vibrate(30);
-      const res = await apiFetch("/api/audio/switch-output", { method: "POST" }).catch(() => null);
-      if (!res) return;
-      if (res.status === 501) {
-        showToast("Not supported on this OS", true);
-        return;
-      }
-      if (res.ok) {
-        const data = await res.json();
-        applyAudioState(data.audio);
-        const shortName = (data.audio.output_device || "").split("(")[0].trim();
-        showToast(`Output: ${shortName}`);
-      }
-    }
-
-    function setupVerticalFader() {
-      const track = document.getElementById("fader-track");
-      const updateFromPointer = (clientY) => {
-        const rect = track.getBoundingClientRect();
-        const ratio = (rect.bottom - clientY) / rect.height;
-        const pct = setFaderUI(ratio * 100);
-        clearTimeout(volThrottle);
-        volThrottle = setTimeout(async () => {
-          await apiFetch(`/api/volume/${pct}`, { method: "POST" }).catch(() => {});
-        }, 55);
-      };
-
-      track.addEventListener("pointerdown", (e) => {
-        if (!audioSupported) return;
-        isDraggingFader = true;
-        track.setPointerCapture(e.pointerId);
-        if (navigator.vibrate) navigator.vibrate(15);
-        updateFromPointer(e.clientY);
-      });
-      track.addEventListener("pointermove", (e) => {
-        if (isDraggingFader) updateFromPointer(e.clientY);
-      });
-      const endDrag = () => { isDraggingFader = false; };
-      track.addEventListener("pointerup", endDrag);
-      track.addEventListener("pointercancel", endDrag);
-    }
-
-    function rebuildDeckTabs() {
-      totalPages = Math.max(1, Math.ceil(activeButtons.length / (gridCfg.cols * gridCfg.rows)));
-      const tabs = document.getElementById("deck-tabs");
-      tabs.replaceChildren();
-      for (let i = 0; i < totalPages; i++) {
-        const tab = document.createElement("button");
-        tab.className = "deck-tab";
-        tab.textContent = `DECK 0${i + 1}`;
-        tab.onclick = () => renderPage(i);
-        tabs.appendChild(tab);
-      }
-    }
-
-    function renderPage(pageIdx) {
-      currentPage = ((pageIdx % totalPages) + totalPages) % totalPages;
-      const pageSize = gridCfg.cols * gridCfg.rows;
-      const slice = activeButtons.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
-
-      const grid = document.getElementById("grid");
-      grid.replaceChildren();
-      grid.style.gridTemplateColumns = `repeat(${gridCfg.cols}, minmax(0, 1fr))`;
-      grid.style.gridTemplateRows = `repeat(${gridCfg.rows}, minmax(0, 1fr))`;
-
-      slice.forEach((b) => {
-        const accent = b.color || "#38bdf8";
-        const el = document.createElement("button");
-        el.className = "keycap";
-        el.style.setProperty("--accent", accent);
-        el.style.setProperty("--accent-soft", hexToRgba(accent, 0.16));
-        el.style.setProperty("--accent-border", hexToRgba(accent, 0.34));
-        el.style.setProperty("--accent-glow", hexToRgba(accent, 0.25));
-
-        const led = document.createElement("span");
-        led.className = "key-led";
-
-        const well = document.createElement("div");
-        well.className = "icon-well";
-        const icon = document.createElement("i");
-        icon.setAttribute("data-lucide", safeIconName(b.icon));
-        well.appendChild(icon);
-
-        const label = document.createElement("span");
-        label.className = "key-label";
-        label.textContent = b.label || "";
-
-        const tag = document.createElement("span");
-        tag.className = "key-tag";
-        tag.textContent = b.sublabel || b.type || "";
-
-        el.replaceChildren(led, well, label, tag);
-        el.onclick = () => trigger(b.id, b.label, el);
-        grid.appendChild(el);
-      });
-
-      document.querySelectorAll(".deck-tab").forEach((tab, idx) => {
-        tab.classList.toggle("active", idx === currentPage);
-      });
-      if (window.lucide) lucide.createIcons();
-    }
-
-    function setAwakeBadge(active) {
-      const badge = document.getElementById("awake-badge");
-      if (badge) badge.style.display = active ? "inline-block" : "none";
-    }
-
-    function enableAndroidKeepAwake() {
-      let lockEngaged = false;
-
-      const requestNativeLock = async () => {
-        if (!("wakeLock" in navigator)) return false;
-        try {
-          await navigator.wakeLock.request("screen");
-          lockEngaged = true;
-          setAwakeBadge(true);
-          return true;
-        } catch {
-          return false;
-        }
-      };
-
-      const startMediaStreamLock = async () => {
-        if (lockEngaged) return;
-        if (await requestNativeLock()) return;
-
-        try {
-          const canvas = document.createElement("canvas");
-          canvas.width = 16;
-          canvas.height = 16;
-          const ctx = canvas.getContext("2d");
-          let tick = 0;
-          setInterval(() => {
-            tick = (tick + 1) % 2;
-            ctx.fillStyle = tick ? "#010101" : "#000000";
-            ctx.fillRect(0, 0, 16, 16);
-          }, 1000);
-
-          const stream = canvas.captureStream(1);
-          const AudioCtx = window.AudioContext || window.webkitAudioContext;
-          if (AudioCtx) {
-            const audioCtx = new AudioCtx();
-            if (audioCtx.state === "suspended") await audioCtx.resume();
-            const osc = audioCtx.createOscillator();
-            const gain = audioCtx.createGain();
-            gain.gain.value = 0.0001;
-            const dest = audioCtx.createMediaStreamDestination();
-            osc.connect(gain);
-            gain.connect(dest);
-            osc.start();
-            dest.stream.getAudioTracks().forEach((track) => stream.addTrack(track));
-          }
-
-          const video = document.createElement("video");
-          video.muted = false;
-          video.loop = true;
-          video.playsInline = true;
-          video.setAttribute("playsinline", "");
-          video.style.cssText = "position:fixed;bottom:0;right:0;width:2px;height:2px;opacity:0.01;pointer-events:none;";
-          video.srcObject = stream;
-          document.body.appendChild(video);
-
-          await video.play();
-          lockEngaged = true;
-          setAwakeBadge(true);
-        } catch {}
-      };
-
-      requestNativeLock();
-      document.addEventListener("touchend", startMediaStreamLock, { passive: true });
-      document.addEventListener("click", startMediaStreamLock, { passive: true });
-      document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState === "visible") {
-          lockEngaged = false;
-          startMediaStreamLock();
-        }
-      });
-    }
-
-    async function init() {
-      bootstrapTokenFromUrl();
-      updateClock();
-      setInterval(updateClock, 10000);
-      setupVerticalFader();
-
-      let touchStartX = 0;
-      const frame = document.getElementById("matrix-frame");
-      frame.addEventListener("touchstart", (e) => { touchStartX = e.changedTouches[0].screenX; }, { passive: true });
-      frame.addEventListener("touchend", (e) => {
-        const diff = e.changedTouches[0].screenX - touchStartX;
-        if (Math.abs(diff) > 55 && totalPages > 1) {
-          renderPage(diff < 0 ? currentPage + 1 : currentPage - 1);
-        }
-      }, { passive: true });
-
-      if (!getAuthToken()) {
-        openAuthModal();
-        if (window.lucide) lucide.createIcons();
-        return;
-      }
-
-      try {
-        const [cfgRes, stateRes] = await Promise.all([apiFetch("/api/config"), apiFetch("/api/state")]);
-        deckConfig = await cfgRes.json();
-        const st = await stateRes.json();
-
-        gridCfg = deckConfig.grid || { cols: 4, rows: 3 };
-        if (st.audio) applyAudioState(st.audio);
-        if (st.media) applyMediaState(st.media);
-        if (st.telemetry) applyTelemetryState(st.telemetry);
-        if (st.language) applyLanguageState(st.language);
-
-        applyContextState(st.context || { active_profile: "default", mode: "auto" });
-        if (!currentProfileId) {
-          currentProfileId = "default";
-          activeButtons = deckConfig.buttons || [];
-          rebuildDeckTabs();
-          renderPage(0);
-        }
-
-        connectWebSocket();
-        enableAndroidKeepAwake();
-      } catch {
-        if (window.lucide) lucide.createIcons();
-      }
-    }
-    function applyLanguageState(lang) {
-      if (!lang) return;
-      const supported = lang.supported !== false;
-      languageSupported = supported;
-      const btn = document.getElementById("btn-lang");
-      const badge = document.getElementById("lang-badge");
-
-      setControlSupported(btn, supported, "Keyboard layout switching is not supported on this OS");
-      if (!supported) {
-        badge.textContent = "N/A";
-        btn.classList.remove("lang-alt");
-        return;
-      }
-      if (!lang.current) return;
-      const code = String(lang.current).toUpperCase();
-      badge.textContent = code;
-      btn.classList.toggle("lang-alt", code !== "EN");
-    }
-
-    async function cycleLanguage() {
-      if (!languageSupported) return;
-      if (navigator.vibrate) navigator.vibrate(25);
-      const res = await apiFetch("/api/language/cycle", { method: "POST" }).catch(() => null);
-      if (!res) return;
-      if (res.status === 501) {
-        showToast("Not supported on this OS", true);
-        return;
-      }
-      if (res.ok) {
-        const data = await res.json();
-        applyLanguageState(data.language);
-        showToast(`\u2328 ${data.language.current}`);
-      }
-    }
-    init();
-  </script>
+  <script src="/static/vendor/lucide.min.js"></script>
+  <script src="/static/app.js"></script>
 </body>
 </html>
