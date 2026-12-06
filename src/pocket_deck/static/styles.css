@@ -906,6 +906,12 @@ button:focus-visible,
   color: #FDE68A;
 }
 .side-pause.is-playing .side-ico { color: var(--amber); }
+.side-pause.control-unsupported {
+  border-color: rgba(148, 163, 184, 0.2);
+  background: #0D141F;
+  color: #64748B;
+}
+.side-pause.control-unsupported .side-ico { color: #64748B; }
 
 /* ==========================================================================
    8. AUTH MODAL
@@ -999,3 +1005,49 @@ button:focus-visible,
   .side-mini { padding: 7px 6px; }
   .vol-pct { font-size: 1.15rem; }
 }
+
+/* Utility & Native Dialog */
+.is-hidden {
+  display: none !important;
+}
+
+.meter-fill {
+  width: 0%;
+}
+
+.vol-fill {
+  height: 50%;
+}
+
+.keep-awake-video {
+  position: fixed;
+  bottom: 0;
+  right: 0;
+  width: 2px;
+  height: 2px;
+  opacity: 0.01;
+  pointer-events: none;
+}
+
+.auth-dialog {
+  margin: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  max-width: 92vw;
+}
+
+.auth-dialog::backdrop {
+  background: rgba(4, 7, 11, 0.86);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+

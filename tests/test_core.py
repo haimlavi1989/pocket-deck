@@ -249,3 +249,41 @@ def test_print_pairing_banner_outputs_url_and_qr_when_stdout_present(
     out = capsys.readouterr().out
     assert "http://192.168.1.25:8000/?token=" in out
     assert "POCKET DECK v4.0.0.dev0" in out
+
+
+def test_button_config_layout_validation() -> None:
+    for layout_val in ("wide", "compact", None):
+        btn = ButtonConfig.model_validate(
+            {
+                "id": "demo_btn",
+                "label": "Demo",
+                "type": "hotkey",
+                "payload": ["ctrl", "c"],
+                "layout": layout_val,
+            }
+        )
+        assert btn.layout == layout_val
+
+    with pytest.raises(ValidationError):
+        ButtonConfig.model_validate(
+            {
+                "id": "bad_layout_btn",
+                "label": "Bad",
+                "type": "hotkey",
+                "payload": ["ctrl", "c"],
+                "layout": "tall",
+            }
+        )
+
+
+def test_env_token_rejects_non_subprotocol_characters(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    mgr = security.TokenManager(token_file=tmp_path / "token")
+    monkeypatch.setenv("POCKET_DECK_TOKEN", "base64/token+with=invalid/chars1234")
+    with pytest.raises(ValueError, match="URL/WebSocket-safe characters"):
+        mgr.get_or_create_token()
+
+    valid_token = "Valid_Token-1234.5678~abcd"
+    monkeypatch.setenv("POCKET_DECK_TOKEN", valid_token)
+    assert mgr.get_or_create_token() == valid_token
