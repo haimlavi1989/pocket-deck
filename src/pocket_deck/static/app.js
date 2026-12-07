@@ -1118,6 +1118,110 @@
     } catch {}
   }
 
+  function enableKeepAwake() {
+    let wakeLockSentinel = null;
+    let fallbackVideo = null;
+    let fallbackAudioCtx = null;
+    let fallbackTimer = null;
+    let fallbackActive = false;
+
+    const requestNativeLock = async () => {
+      if (!("wakeLock" in navigator) || !navigator.wakeLock?.request) return false;
+      if (wakeLockSentinel && !wakeLockSentinel.released) return true;
+      try {
+        wakeLockSentinel = await navigator.wakeLock.request("screen");
+        wakeLockSentinel.addEventListener("release", () => {
+          wakeLockSentinel = null;
+        });
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
+    const startMediaFallback = async () => {
+      if (fallbackActive && fallbackVideo && !fallbackVideo.paused) return true;
+      try {
+        if (!fallbackVideo) {
+          const canvas = document.createElement("canvas");
+          canvas.width = 16;
+          canvas.height = 16;
+          const ctx = canvas.getContext("2d");
+          let tick = 0;
+          if (ctx) {
+            ctx.fillStyle = "#000000";
+            ctx.fillRect(0, 0, 16, 16);
+            fallbackTimer = setInterval(() => {
+              tick = (tick + 1) % 2;
+              ctx.fillStyle = tick ? "#010101" : "#000000";
+              ctx.fillRect(0, 0, 16, 16);
+            }, 1000);
+          }
+
+          const stream = canvas.captureStream(1);
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            fallbackAudioCtx = new AudioCtx();
+            if (fallbackAudioCtx.state === "suspended") {
+              await fallbackAudioCtx.resume();
+            }
+            const osc = fallbackAudioCtx.createOscillator();
+            const gain = fallbackAudioCtx.createGain();
+            gain.gain.value = 0.0001;
+            const dest = fallbackAudioCtx.createMediaStreamDestination();
+            osc.connect(gain);
+            gain.connect(dest);
+            osc.start();
+            dest.stream.getAudioTracks().forEach((track) => stream.addTrack(track));
+          }
+
+          const video = document.createElement("video");
+          video.muted = false;
+          video.loop = true;
+          video.playsInline = true;
+          video.setAttribute("playsinline", "");
+          video.setAttribute("aria-hidden", "true");
+          video.style.position = "fixed";
+          video.style.bottom = "0";
+          video.style.right = "0";
+          video.style.width = "2px";
+          video.style.height = "2px";
+          video.style.opacity = "0.01";
+          video.style.pointerEvents = "none";
+          video.srcObject = stream;
+          document.body.appendChild(video);
+          fallbackVideo = video;
+        } else if (fallbackAudioCtx && fallbackAudioCtx.state === "suspended") {
+          await fallbackAudioCtx.resume();
+        }
+
+        await fallbackVideo.play();
+        fallbackActive = true;
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
+    const ensureAwake = async () => {
+      if (document.visibilityState !== "visible") return;
+      if (await requestNativeLock()) return;
+      await startMediaFallback();
+    };
+
+    requestNativeLock();
+    document.addEventListener("pointerdown", ensureAwake, { passive: true });
+    document.addEventListener("touchend", ensureAwake, { passive: true });
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        ensureAwake();
+      }
+    });
+    window.addEventListener("beforeunload", () => {
+      if (fallbackTimer) clearInterval(fallbackTimer);
+    });
+  }
+
   async function init() {
     bootstrapTokenFromUrl();
     syncMuteVisual(isMuted);
@@ -1130,6 +1234,7 @@
     setupVerticalFader();
     updateClock();
     setInterval(updateClock, 1000);
+    enableKeepAwake();
     await loadConfigAndConnect();
   }
 
