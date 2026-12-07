@@ -22,6 +22,9 @@
   let mediaToggleInFlight = false;
   let mediaExpectedLive = null;
   let mediaLockUntil = 0;
+  let lastServerIsPlaying = null;
+  let mediaLockTimer = null;
+  let wsReconnectTimer = null;
   let isDraggingFader = false;
   let sfxAudioCtx = null;
   let wsReconnectDelay = WS_BACKOFF_MIN_MS;
@@ -620,7 +623,7 @@
     btn.classList.toggle("is-on", isStreamLive);
     btn.classList.toggle("is-off", !isStreamLive);
     setLucideIcon(document.getElementById("play-icon-wrap"), isStreamLive ? "play" : "pause");
-    if (lbl) lbl.textContent = isStreamLive ? "LIVE" : "MUTED";
+    if (lbl) lbl.textContent = isStreamLive ? "PLAYING" : "PAUSED";
   }
 
   function setFaderUI(pct, muted = false) {
@@ -659,9 +662,13 @@
     if (!supported) {
       const fill = document.getElementById("fader-fill");
       const val = document.getElementById("fader-val");
+      const muteLbl = document.getElementById("mute-label");
       if (fill) fill.style.height = "0%";
       if (val) val.textContent = "N/A";
+      if (muteLbl) muteLbl.textContent = "N/A";
       faderTrack?.classList.remove("muted-state");
+      muteBtn?.classList.remove("is-on", "is-off");
+      micBtn?.classList.remove("is-on", "is-off", "is-active");
       return;
     }
 
@@ -714,17 +721,25 @@
       : "No active media session";
 
     setControlSupported(playBtn, activeControl, disabledReason);
+    if (!mediaSupported) {
+      const lbl = document.getElementById("play-label");
+      playBtn?.classList.remove("is-on", "is-off");
+      if (lbl) lbl.textContent = "N/A";
+      return;
+    }
     if (activeControl && playBtn) {
       playBtn.title = "Media Status (Click to Toggle)";
     }
 
     const resolved = extractStreamLiveFromMedia(med);
     if (resolved === null) return;
+    lastServerIsPlaying = resolved;
 
     if (mediaExpectedLive !== null && Date.now() < mediaLockUntil) {
       if (resolved === mediaExpectedLive) {
         mediaExpectedLive = null;
         mediaLockUntil = 0;
+        if (mediaLockTimer) { clearTimeout(mediaLockTimer); mediaLockTimer = null; }
         syncStreamButtonVisual(resolved);
       }
       return;
@@ -732,6 +747,7 @@
 
     mediaExpectedLive = null;
     mediaLockUntil = 0;
+    if (mediaLockTimer) { clearTimeout(mediaLockTimer); mediaLockTimer = null; }
     syncStreamButtonVisual(resolved);
   }
 
@@ -901,9 +917,20 @@
       return;
     }
 
+    if (wsReconnectTimer) {
+      clearTimeout(wsReconnectTimer);
+      wsReconnectTimer = null;
+    }
+
     if (wsInstance) {
+      const prevWs = wsInstance;
+      wsInstance = null;
+      prevWs.onopen = null;
+      prevWs.onmessage = null;
+      prevWs.onclose = null;
+      prevWs.onerror = null;
       try {
-        wsInstance.close();
+        prevWs.close();
       } catch {}
     }
 
@@ -921,11 +948,13 @@
     wsInstance = ws;
 
     ws.onopen = () => {
+      if (ws !== wsInstance) return;
       beacon?.classList.remove("offline");
       wsReconnectDelay = WS_BACKOFF_MIN_MS;
     };
 
     ws.onmessage = (ev) => {
+      if (ws !== wsInstance) return;
       let msg;
       try {
         msg = JSON.parse(ev.data);
@@ -938,6 +967,8 @@
     };
 
     ws.onclose = (ev) => {
+      if (ws !== wsInstance) return;
+      wsInstance = null;
       beacon?.classList.add("offline");
       if (ev.code === 4401 || ev.code === 1008) {
         openAuthModal();
@@ -945,7 +976,7 @@
       }
       const delay = wsReconnectDelay;
       wsReconnectDelay = Math.min(WS_BACKOFF_MAX_MS, wsReconnectDelay * 2);
-      setTimeout(connectWebSocket, delay);
+      wsReconnectTimer = setTimeout(connectWebSocket, delay);
     };
   }
 
@@ -1027,21 +1058,33 @@
       mediaToggleInFlight = true;
       mediaExpectedLive = expectedNext;
       mediaLockUntil = Date.now() + MEDIA_SYNC_LOCK_MS;
+      if (mediaLockTimer) clearTimeout(mediaLockTimer);
+      mediaLockTimer = setTimeout(() => {
+        mediaLockTimer = null;
+        mediaExpectedLive = null;
+        mediaLockUntil = 0;
+        if (lastServerIsPlaying !== null && mediaSupported) {
+          syncStreamButtonVisual(lastServerIsPlaying);
+        }
+      }, MEDIA_SYNC_LOCK_MS);
       syncStreamButtonVisual(expectedNext);
 
       try {
-        const payload = await trigger("media_play", expectedNext ? "Live" : "Muted", btn);
+        const payload = await trigger("media_play", expectedNext ? "Play" : "Pause", btn);
         if (payload === null) {
           mediaExpectedLive = null;
           mediaLockUntil = 0;
+          if (mediaLockTimer) { clearTimeout(mediaLockTimer); mediaLockTimer = null; }
           syncStreamButtonVisual(prevLive);
           return;
         }
         if (payload.media) {
           const backendLive = extractStreamLiveFromMedia(payload.media);
+          if (backendLive !== null) lastServerIsPlaying = backendLive;
           if (backendLive === expectedNext) {
             mediaExpectedLive = null;
             mediaLockUntil = 0;
+            if (mediaLockTimer) { clearTimeout(mediaLockTimer); mediaLockTimer = null; }
           }
         }
       } finally {

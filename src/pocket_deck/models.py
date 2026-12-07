@@ -8,6 +8,8 @@ ALLOWED_URL_SCHEMES = frozenset({"http", "https", "ms-settings"})
 
 
 class GridConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     cols: int = Field(default=4, ge=1, le=8)
     rows: int = Field(default=3, ge=1, le=6)
 
@@ -87,6 +89,8 @@ class ProfileConfig(BaseModel):
 
 
 class DeckConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     grid: GridConfig = Field(default_factory=GridConfig)
     audio_bar: list[ButtonConfig] = Field(default_factory=list)
     buttons: list[ButtonConfig] = Field(default_factory=list)

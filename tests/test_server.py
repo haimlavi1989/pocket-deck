@@ -944,3 +944,8 @@ def test_frontend_backend_contract() -> None:
     assert not missing_fields, (
         f"app.js reads ButtonConfig fields missing from schema: {sorted(missing_fields)}"
     )
+
+
+def test_trigger_invalid_mode_returns_422(client: TestClient) -> None:
+    res = client.post("/api/trigger/open_gemini?mode=invalid", headers=AUTH_HEADERS)
+    assert res.status_code == 422
