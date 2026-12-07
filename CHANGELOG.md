@@ -12,6 +12,7 @@ All notable changes to Pocket Deck are documented in this file.
 - End-to-end tests running a live `uvicorn` server with `websockets` alongside unit and integration tests for security headers, CSP, subprotocol auth, CLI validation, and log redaction.
 
 ### Changed
+- **Breaking default config migration:** Streamlined `default_config.json` from 20 to 10 buttons (3-4-3 Bento layout with Tap/Hold pairs) and removed `media_next`, `media_prev`, `win_settings`, `display_settings`, `emoji_picker`, and `new_desktop` from the default profile. Existing user configs with custom buttons remain supported, though unknown top-level or button keys now fail validation (`extra="forbid"`).
 - **Security & transport hardening:** Redacted `token` query parameters on `uvicorn.access` and `uvicorn.error` loggers, authenticated WebSockets via `Sec-WebSocket-Protocol` with startup token character validation (clean CLI exit code `2` on invalid `POCKET_DECK_TOKEN`), tightened `Content-Security-Policy` (`connect-src 'self'`, no `'unsafe-inline'`), and added `Permissions-Policy` and `Cache-Control: no-store` on `/api/*`.
 - **Volume fader & UI polish:** Switched volume updates to a single-flight trailing throttle (`100ms`) with deduplication, removed inline `onclick=` and `style=` attributes from `index.html`, neutralized active accent borders on unsupported controls, and added WebSocket exponential reconnect backoff (`1s` -> `15s`) and `prefers-reduced-motion` support.
 
