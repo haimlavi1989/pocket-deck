@@ -4,6 +4,8 @@ All notable changes to Pocket Deck are documented in this file.
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-07
+
 ### Added
 - Redesigned web UI into the Tactile Pro Console (3-4-3 Bento keycap deck, OLED crossfade profile switching, full-width vertical volume fader with Fine-Scrub, zero-scroll mobile landscape layout, and server-backed Tap/Hold keycap actions).
 - Packaged application under `pocket_deck` with a `pocket-deck` CLI entry point (`init-config` subcommand, `--host`, `--port`, `--config`, `--token-file`, `--log-level`, `--expose-docs`).
