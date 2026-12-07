@@ -4,6 +4,11 @@ All notable changes to Pocket Deck are documented in this file.
 
 ## [Unreleased]
 
+## [4.0.1] - 2026-12-07
+
+### Fixed
+- **Screen Wake Lock:** Restored mobile keep-awake functionality using `navigator.wakeLock` (with automatic re-acquisition on `visibilitychange` and `release`) and a single-instance media fallback for plain `http://` LAN connections.
+
 ## [4.0.0] - 2026-12-07
 
 ### Added
