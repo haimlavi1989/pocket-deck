@@ -8,7 +8,9 @@ Local-network macro deck and system controller that turns a smartphone or tablet
 
 Pocket Deck pairs a mobile-first web/PWA interface (`src/pocket_deck/static/index.html`) with a Python FastAPI backend over REST and WebSockets. It synchronizes master volume, microphone mute state, active audio output, Windows media transport (SMTC), foreground app profiles, keyboard layout, and CPU/RAM telemetry in real time.
 
-![Pocket Deck — Tactile Pro Console](docs/assets/preview.png)
+![Pocket Deck v4.1 — Hardware Console](docs/assets/preview.png)
+
+> [Watch Demo Video (`preview.mp4`)](docs/assets/preview.mp4)
 
 ## Platform Support
 
