@@ -848,7 +848,8 @@ def test_uvicorn_e2e_websocket_redacts_query_token(tmp_path: Path) -> None:
             token_file=token_file,
             enable_monitor_loop=False,
             print_banner=False,
-        )
+        ),
+        backends=_make_mock_backends(),
     )
 
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
