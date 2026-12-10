@@ -158,8 +158,21 @@ def test_windows_media_smtc_playback_and_idle(monkeypatch: pytest.MonkeyPatch) -
 
     manager.get_current_session.return_value = None
     manager.get_sessions.return_value = []
+    monkeypatch.setattr(
+        "pocket_deck.backends.windows.media._is_audio_playing_fallback",
+        lambda: False,
+    )
     idle = asyncio.run(backend.get_state())
     assert idle.status == "idle"
+
+    monkeypatch.setattr(
+        "pocket_deck.backends.windows.media._is_audio_playing_fallback",
+        lambda: True,
+    )
+    fallback_playing = asyncio.run(backend.get_state())
+    assert fallback_playing.is_playing is True
+    assert fallback_playing.status == "playing"
+    assert fallback_playing.has_session is False
     assert idle.has_session is False
 
 

@@ -1047,10 +1047,8 @@
     mediaSupported = med.supported !== false;
     mediaHasSession = med.has_session !== false;
 
-    const activeControl = mediaSupported && mediaHasSession;
-    const disabledReason = !mediaSupported
-      ? med.reason || "Media control unavailable on this platform"
-      : "No active media session";
+    const activeControl = mediaSupported;
+    const disabledReason = med.reason || "Media control unavailable on this platform";
 
     setControlSupported(playBtn, activeControl, disabledReason);
     if (!mediaSupported) {
@@ -1382,7 +1380,7 @@
     });
 
     document.getElementById("btn-play")?.addEventListener("click", async () => {
-      if (!mediaSupported || !mediaHasSession || mediaToggleInFlight) return;
+      if (!mediaSupported || mediaToggleInFlight) return;
       sfxThock(185, 0.08);
       vibrate(10);
 
@@ -1444,13 +1442,13 @@
       if (document.hidden) {
         stopEqLoop();
       } else {
-        eqLastFrameTs = 0;
+        eqLastTime = 0;
         notifyEqStateChanged();
       }
     });
 
     window.addEventListener("resize", () => {
-      eqLastFrameTs = 0;
+      eqLastTime = 0;
       notifyEqStateChanged();
     });
   }
@@ -1488,7 +1486,17 @@
       }
     };
 
+    const shouldUseMediaFallback = () => {
+      const host = window.location.hostname;
+      if (host === "localhost" || host === "127.0.0.1" || host === "::1") return false;
+      const coarse = window.matchMedia?.("(pointer: coarse)")?.matches;
+      const touchPoints = navigator.maxTouchPoints > 0;
+      const mobileUa = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
+      return Boolean(coarse || (touchPoints && mobileUa));
+    };
+
     const startMediaFallback = async () => {
+      if (!shouldUseMediaFallback()) return false;
       if (fallbackActive && fallbackVideo && !fallbackVideo.paused) return true;
       try {
         if (!fallbackVideo) {
