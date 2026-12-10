@@ -10,7 +10,7 @@ Pocket Deck pairs a mobile-first web/PWA interface (`src/pocket_deck/static/inde
 
 ![Pocket Deck v4.1 — Hardware Console](docs/assets/preview.png)
 
-> [Watch Demo Video (`preview.mp4`)](docs/assets/preview.mp4)
+> *Note: The right-sidebar sound box includes a decorative 3-mode audio visualizer (`SKYLINE`, `WAVE`, `DOTS`) driven by volume and playback state rather than real-time FFT spectrum analysis.*
 
 ## Platform Support
 
