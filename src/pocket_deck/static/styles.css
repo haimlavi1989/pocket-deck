@@ -628,7 +628,7 @@ body {
 }
 
 /* ==========================================================================
-   RIGHT SIDEBAR — QUIET COLOR HIERARCHY + INTEGRATED SOUND BOX & EQ
+   RIGHT SIDEBAR — QUIET COLOR HIERARCHY + INTEGRATED SOUND BOX & VISUALIZER
    ========================================================================== */
 .sidebar {
   display: flex;
@@ -725,7 +725,7 @@ body {
   color: var(--emerald-text);
 }
 
-/* Center Volume + Full-Height Proportional Equalizer Box */
+/* Center Volume + Full-Height Decorative Visualizer Box */
 .sound-box {
   position: relative;
   flex: 1;

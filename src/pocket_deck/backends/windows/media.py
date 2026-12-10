@@ -1,3 +1,4 @@
+import asyncio
 import ctypes
 import logging
 import time
@@ -80,9 +81,16 @@ def _send_media_vk(vk: int) -> None:
             )
         ),
     )
-    user32.SendInput(1, ctypes.byref(down), ctypes.sizeof(_INPUT))
+    kernel32 = getattr(cast(Any, ctypes).windll, "kernel32", None)
+    sent_down = int(user32.SendInput(1, ctypes.byref(down), ctypes.sizeof(_INPUT)))
+    if sent_down != 1:
+        err = int(kernel32.GetLastError()) if kernel32 is not None else 0
+        logger.warning("SendInput(down) failed for vk=0x%X (sent=%s, err=%s)", vk, sent_down, err)
     time.sleep(0.03)
-    user32.SendInput(1, ctypes.byref(up), ctypes.sizeof(_INPUT))
+    sent_up = int(user32.SendInput(1, ctypes.byref(up), ctypes.sizeof(_INPUT)))
+    if sent_up != 1:
+        err = int(kernel32.GetLastError()) if kernel32 is not None else 0
+        logger.warning("SendInput(up) failed for vk=0x%X (sent=%s, err=%s)", vk, sent_up, err)
 
 
 def _is_audio_playing_fallback() -> bool:
@@ -132,7 +140,7 @@ class WindowsMediaBackend:
         try:
             session = await self._get_session()
             if session is None:
-                return self._fallback_state()
+                return await self._fallback_state()
 
             info = session.get_playback_info()
             status_code = int(info.playback_status) if info else 0
@@ -152,10 +160,10 @@ class WindowsMediaBackend:
             )
         except Exception:
             logger.debug("Failed reading Windows SMTC media state", exc_info=True)
-            return self._fallback_state()
+            return await self._fallback_state()
 
-    def _fallback_state(self) -> MediaState:
-        if _is_audio_playing_fallback():
+    async def _fallback_state(self) -> MediaState:
+        if await asyncio.to_thread(_is_audio_playing_fallback):
             return MediaState(
                 supported=True,
                 is_playing=True,
@@ -179,8 +187,8 @@ class WindowsMediaBackend:
                         handled = bool(await session.try_play_async())
 
         if not handled:
-            _send_media_vk(VK_MEDIA_PLAY_PAUSE)
-            time.sleep(0.15)
+            await asyncio.to_thread(_send_media_vk, VK_MEDIA_PLAY_PAUSE)
+            await asyncio.sleep(0.15)
 
         return await self.get_state()
 
@@ -191,7 +199,7 @@ class WindowsMediaBackend:
             if session is not None:
                 handled = bool(await session.try_skip_next_async())
         if not handled:
-            _send_media_vk(VK_MEDIA_NEXT_TRACK)
+            await asyncio.to_thread(_send_media_vk, VK_MEDIA_NEXT_TRACK)
         return await self.get_state()
 
     async def prev_track(self) -> MediaState:
@@ -201,5 +209,5 @@ class WindowsMediaBackend:
             if session is not None:
                 handled = bool(await session.try_skip_previous_async())
         if not handled:
-            _send_media_vk(VK_MEDIA_PREV_TRACK)
+            await asyncio.to_thread(_send_media_vk, VK_MEDIA_PREV_TRACK)
         return await self.get_state()

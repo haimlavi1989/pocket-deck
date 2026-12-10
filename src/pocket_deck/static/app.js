@@ -107,7 +107,7 @@
   }
 
   /* ========================================================================
-     2. PASSIVE 3-MODE HARDWARE EQUALIZER (ZERO-IDLE-CPU, ~24FPS CAP)
+     2. DECORATIVE 3-MODE AUDIO VISUALIZER (SYNTHETIC ANIMATION, 30FPS CAP)
      ======================================================================== */
   const EQ_MODES = ["SKYLINE", "WAVE", "MATRIX", "OFF"];
   const EQ_COLS = 24;
@@ -138,7 +138,7 @@
   function syncEqPillUI() {
     const pill = document.getElementById("eq-label");
     const txt = document.getElementById("eq-mode-text");
-    if (txt) txt.textContent = `EQ · ${eqMode}`;
+    if (txt) txt.textContent = `VIS · ${eqMode}`;
     if (pill) pill.classList.toggle("is-off", eqMode === "OFF");
   }
 
@@ -154,7 +154,7 @@
         localStorage.setItem(EQ_MODE_STORAGE_KEY, eqMode);
       } catch {}
       syncEqPillUI();
-      showToast(`EQ → ${eqMode}`);
+      showToast(`Visualizer → ${eqMode}`);
       eqLastTime = 0;
       notifyEqStateChanged();
       if (canvas) canvas.classList.remove("is-switching");
@@ -334,8 +334,12 @@
   function drawEqFrame(now) {
     eqRafId = null;
     if (document.hidden) return;
+    if (eqLastTime && now - eqLastTime < 33) {
+      eqRafId = requestAnimationFrame(drawEqFrame);
+      return;
+    }
 
-    const dt = eqLastTime ? Math.min(0.05, (now - eqLastTime) / 1000) : 0.016;
+    const dt = eqLastTime ? Math.min(0.05, (now - eqLastTime) / 1000) : 0.033;
     eqLastTime = now;
 
     const canvas = document.getElementById("eq-canvas");
