@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, cast
 from urllib.parse import urlparse
 
+from pocket_deck.backends.protocols import UnsupportedPlatformError
 from pocket_deck.models import ALLOWED_URL_SCHEMES, ActionType, ButtonConfig
 
 logger = logging.getLogger(__name__)
@@ -56,11 +57,36 @@ EXTENDED_VKS = {0x5B, 0x25, 0x26, 0x27, 0x28, 0x2E} | MEDIA_VKS
 
 
 def _get_pyautogui() -> Any:
-    import pyautogui
+    # pyautogui needs an X11 display on Linux and exits the interpreter (SystemExit) when
+    # its tkinter-based helpers are missing, so turn every load failure into a clear,
+    # catchable "unsupported" error instead of letting it escape the request handler.
+    try:
+        import pyautogui
+    except (Exception, SystemExit) as exc:
+        logger.debug("pyautogui failed to load", exc_info=True)
+        hint = ""
+        if OS_NAME == "linux":
+            hint = (
+                " On Linux it needs an X11 session (DISPLAY set, not Wayland-only)"
+                " and the python3-tk package."
+            )
+        raise UnsupportedPlatformError(
+            f"Keyboard simulation is not available on this host.{hint}"
+        ) from exc
 
     pyautogui.FAILSAFE = False
     pyautogui.PAUSE = 0.02
     return pyautogui
+
+
+def _unsupported_keys(pyautogui: Any, keys: list[str]) -> list[str]:
+    # pyautogui silently skips key names its platform backend cannot send (for example
+    # "win" on macOS or "volumeup" on X11), which turns "win+d" into a bare "d".
+    mapping = getattr(getattr(pyautogui, "platformModule", None), "keyboardMapping", None)
+    if not isinstance(mapping, dict):
+        return []
+    # pyautogui lowercases multi-character key names before looking them up.
+    return [k for k in keys if mapping.get(k if len(k) == 1 else k.lower()) is None]
 
 
 def _win_native_hotkey(keys: list[str]) -> None:
@@ -98,7 +124,13 @@ def _run_hotkey(payload: Any) -> None:
             return
 
     pyautogui = _get_pyautogui()
-    mapped = [("command" if k == "ctrl" and OS_NAME == "darwin" else k) for k in keys]
+    mapped = [("command" if k.lower() == "ctrl" and OS_NAME == "darwin" else k) for k in keys]
+    if OS_NAME != "windows":
+        missing = _unsupported_keys(pyautogui, mapped)
+        if missing:
+            raise UnsupportedPlatformError(
+                f"Key(s) {', '.join(missing)} cannot be sent on this platform"
+            )
     pyautogui.hotkey(*mapped)
 
 
