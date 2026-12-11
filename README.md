@@ -52,7 +52,7 @@ flowchart LR
 - `models.py` — Pydantic v2 config & runtime state schemas (`DeckConfig`, `SystemState`, `StateEnvelope`), URL scheme allowlisting (`http`, `https`, `ms-settings`), profile matching, and cyclic macro validation.
 - `registry.py` — `CommandRegistry` routing built-in hardware commands and config-defined button actions.
 - `actions.py` — OS-level execution for `hotkey`, `url`, `app`, `lock`, and `macro` actions.
-- `backends/` — Platform abstraction (`protocols.py`) with `Windows*` implementations (`windows.py`: `pycaw`, WinRT SMTC, 64-bit HKL, `GetForegroundWindow`) and honest `Null*` implementations (`null.py`) for non-Windows hosts.
+- `backends/` — Platform abstraction (`protocols.py`) with `Windows*` implementations (`windows/` package: `audio.py`, `media.py`, `system.py`) and honest `Null*` implementations (`null.py`) for non-Windows hosts. See [docs/DESIGN.md](docs/DESIGN.md) for architecture decision records (ADRs).
 - `default_config.json` & `static/` — Packaged fallback configuration and offline PWA assets loaded via `importlib.resources`.
 
 ## Quick Start
@@ -95,6 +95,8 @@ pocket-deck --host 0.0.0.0 --port 8000
 | `--port`, `-p` | `8000` | TCP port to listen on |
 | `--config` | User data dir (`config.json`) | Custom path to a `config.json` file (also via `POCKET_DECK_CONFIG`) |
 | `--token-file` | User data dir (`.pocket_deck_token`) | Custom path to store the pairing token (also via `POCKET_DECK_TOKEN_FILE`) |
+| `--log-level` | `info` | Uvicorn/application log level (`debug`, `info`, `warning`, `error`) |
+| `--expose-docs` | `false` | Expose FastAPI `/docs` and `/redoc` endpoints (relaxes CSP only on those routes) |
 
 ## Configuration
 
@@ -125,7 +127,10 @@ Or point directly to any file with `pocket-deck --config path/to/config.json`. C
           "icon": "command",
           "color": "#38bdf8",
           "type": "hotkey",
-          "payload": ["ctrl", "shift", "p"]
+          "payload": ["ctrl", "shift", "p"],
+          "hold_label": "Settings",
+          "hold_type": "hotkey",
+          "hold_payload": ["ctrl", ","]
         }
       ]
     }
