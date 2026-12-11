@@ -5,7 +5,7 @@ All notable changes to Pocket Deck are documented in this file.
 ## [Unreleased]
 
 ### Added
-- Decorative 3-mode audio visualizer (`SKYLINE`, `WAVE`, `DOTS`, plus `OFF`) driven by volume and playback state (synthetic animation, capped at 30 FPS) alongside a quieter right-sidebar hierarchy.
+- Decorative 3-mode audio visualizer (`SKYLINE`, `WAVE`, `MATRIX`, plus `OFF`) driven by volume and playback state (synthetic animation, capped at 30 FPS) alongside a quieter right-sidebar hierarchy.
 - Windows `pycaw` audio peak fallback (offloaded via `asyncio.to_thread`) to detect active system playback when Windows SMTC has no session or fails to register.
 
 ### Fixed
