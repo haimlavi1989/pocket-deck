@@ -14,13 +14,14 @@ pip install -e ".[dev]"
 
 ## Local Quality Gates
 
-All pull requests are verified by GitHub Actions on both Linux and Windows (Python 3.11 and 3.12). Run the same checks locally before pushing:
+All pull requests are verified by GitHub Actions on Linux, Windows and macOS (Python 3.11 and 3.12). Run the same checks locally before pushing:
 
 ```bash
 ruff format --check .
 ruff check .
 mypy --platform linux .
 mypy --platform win32 .
+mypy --platform darwin .
 pytest -vv --tb=short
 ```
 

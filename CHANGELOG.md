@@ -4,6 +4,9 @@ All notable changes to Pocket Deck are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- CI now also runs the quality gates, test suite and packaging smoke test on `macos-latest`, so macOS regressions surface in pull requests.
+
 ### Fixed
 - Hotkeys on Linux and macOS now return a clear 501 "unsupported" error instead of failing silently: key names the platform cannot send (for example `win` on macOS or `volumeup` on X11) are rejected rather than dropped, and a missing X11 display or tkinter no longer raises `SystemExit`, which could stop the server. Windows behaviour is unchanged.
 
