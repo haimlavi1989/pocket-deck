@@ -108,6 +108,9 @@ def build_linux_monitor() -> NullContextMonitor:
     if x11_display_configured():
         try:
             return X11ContextMonitor()
-        except OSError:
-            logger.info("No reachable X display; foreground window detection is off")
+        except OSError as exc:
+            logger.info(
+                "No reachable X display, so foreground window detection is off: %s",
+                exc.__cause__ or exc,
+            )
     return NullContextMonitor()

@@ -123,10 +123,15 @@ def test_build_default_backends_uses_x11_monitor_on_linux_only(
 
 
 @pytest.fixture
-def xvfb_display() -> Iterator[str]:
+def xvfb_display(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
     if not sys.platform.startswith("linux") or shutil.which("Xvfb") is None:
         pytest.skip("needs Linux with Xvfb")
     pytest.importorskip("Xlib")
+    # Xvfb runs without access control, but older Xlib releases fail to connect
+    # at all when no Xauthority file exists (as on CI runners), so give them an empty one.
+    xauthority = tmp_path / "Xauthority"
+    xauthority.touch()
+    monkeypatch.setenv("XAUTHORITY", str(xauthority))
     display = ":73"
     proc = subprocess.Popen(
         ["Xvfb", display, "-screen", "0", "800x600x24", "-nolisten", "tcp"],
