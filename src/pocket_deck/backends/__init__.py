@@ -1,6 +1,7 @@
 import platform
 from dataclasses import dataclass
 
+from pocket_deck.backends.linux import X11ContextMonitor, build_linux_monitor
 from pocket_deck.backends.null import (
     NullAudioBackend,
     NullContextMonitor,
@@ -39,11 +40,14 @@ def build_default_backends(system_name: str | None = None) -> PlatformBackends:
             language=WindowsLanguageBackend(),
             monitor=WindowsContextMonitor(),
         )
+    monitor: ContextMonitorBackend = NullContextMonitor()
+    if resolved == "linux":
+        monitor = build_linux_monitor()
     return PlatformBackends(
         audio=NullAudioBackend(),
         media=NullMediaBackend(),
         language=NullLanguageBackend(),
-        monitor=NullContextMonitor(),
+        monitor=monitor,
     )
 
 
@@ -62,5 +66,6 @@ __all__ = [
     "WindowsContextMonitor",
     "WindowsLanguageBackend",
     "WindowsMediaBackend",
+    "X11ContextMonitor",
     "build_default_backends",
 ]

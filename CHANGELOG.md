@@ -4,6 +4,9 @@ All notable changes to Pocket Deck are documented in this file.
 
 ## [Unreleased]
 
+### Added
+- Linux foreground window detection (`X11ContextMonitor`) for auto-profiles. It reads the active window's title and process from the X server, works on X11 sessions and for XWayland apps, and needs no new dependency. Without a reachable X display it stays off as before. The bundled profiles still list only Windows process names such as `chrome.exe`, so on Linux a profile needs its own `match_processes` (for example `firefox`) or `match_titles` until per-OS defaults land.
+
 ### Changed
 - CI now also runs the quality gates, test suite and packaging smoke test on `macos-latest`, so macOS regressions surface in pull requests.
 
