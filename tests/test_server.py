@@ -561,6 +561,7 @@ def test_app_settings_is_frozen() -> None:
 def test_unsupported_platform_controls_return_501_and_match_ws_contract(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr("pocket_deck.backends.pactl_available", lambda: False)
     monkeypatch.setenv("POCKET_DECK_TOKEN", TEST_TOKEN)
     cfg = tmp_path / "config.json"
     cfg.write_text(json.dumps(FIXTURE_CONFIG), encoding="utf-8")

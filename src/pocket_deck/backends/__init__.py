@@ -1,6 +1,7 @@
 import platform
 from dataclasses import dataclass
 
+from pocket_deck.backends.linux import PulseAudioBackend, pactl_available
 from pocket_deck.backends.null import (
     NullAudioBackend,
     NullContextMonitor,
@@ -39,8 +40,11 @@ def build_default_backends(system_name: str | None = None) -> PlatformBackends:
             language=WindowsLanguageBackend(),
             monitor=WindowsContextMonitor(),
         )
+    audio: AudioBackend = NullAudioBackend()
+    if resolved == "linux" and pactl_available():
+        audio = PulseAudioBackend()
     return PlatformBackends(
-        audio=NullAudioBackend(),
+        audio=audio,
         media=NullMediaBackend(),
         language=NullLanguageBackend(),
         monitor=NullContextMonitor(),
@@ -57,6 +61,7 @@ __all__ = [
     "NullLanguageBackend",
     "NullMediaBackend",
     "PlatformBackends",
+    "PulseAudioBackend",
     "UnsupportedPlatformError",
     "WindowsAudioBackend",
     "WindowsContextMonitor",
