@@ -4,6 +4,9 @@ All notable changes to Pocket Deck are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- CI now also runs the quality gates, test suite and packaging smoke test on `macos-latest`, so macOS regressions surface in pull requests.
+
 ### Added
 - Linux audio backend (`PulseAudioBackend`) that drives master volume, mute, microphone mute and output switching through `pactl`, so it works with PulseAudio and with PipeWire's `pipewire-pulse`. It is used automatically when `pactl` is installed; without a reachable audio server the controls stay marked unsupported. A CI job runs it against a real PulseAudio server with virtual devices.
 - Linux media backend (`MprisMediaBackend`) that reads the playing track and sends play/pause, next and previous to desktop players and browsers over MPRIS on the D-Bus session bus. It prefers a playing player, then a paused one. Adds `jeepney` as a Linux-only dependency.
