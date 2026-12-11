@@ -158,8 +158,21 @@ def test_windows_media_smtc_playback_and_idle(monkeypatch: pytest.MonkeyPatch) -
 
     manager.get_current_session.return_value = None
     manager.get_sessions.return_value = []
+    monkeypatch.setattr(
+        "pocket_deck.backends.windows.media._is_audio_playing_fallback",
+        lambda: False,
+    )
     idle = asyncio.run(backend.get_state())
     assert idle.status == "idle"
+
+    monkeypatch.setattr(
+        "pocket_deck.backends.windows.media._is_audio_playing_fallback",
+        lambda: True,
+    )
+    fallback_playing = asyncio.run(backend.get_state())
+    assert fallback_playing.is_playing is True
+    assert fallback_playing.status == "playing"
+    assert fallback_playing.has_session is False
     assert idle.has_session is False
 
 
@@ -295,3 +308,71 @@ def test_windows_context_monitor_telemetry_and_foreground(
     fg = monitor.get_foreground_app()
     assert fg.process == "cursor_4321.exe"
     assert fg.title == "Pocket Deck"
+
+
+def test_windows_media_input_struct_size_on_x64() -> None:
+    import ctypes
+    import sys
+
+    from pocket_deck.backends.windows.media import _INPUT
+
+    if sys.platform != "win32" or ctypes.sizeof(ctypes.c_void_p) != 8:
+        pytest.skip("x64 Windows INPUT struct size check")
+    assert ctypes.sizeof(_INPUT) == 40
+
+
+def test_windows_media_pycaw_fallback_paths(monkeypatch: pytest.MonkeyPatch) -> None:
+    import sys
+    from collections.abc import Iterator
+    from contextlib import contextmanager
+    from types import ModuleType, SimpleNamespace
+
+    from pocket_deck.backends.windows.media import _is_audio_playing_fallback
+
+    @contextmanager
+    def _noop_com_scope() -> Iterator[None]:
+        yield
+
+    class _FakeMeter:
+        def __init__(self, peak: float) -> None:
+            self._peak = peak
+
+        def GetPeakValue(self) -> float:
+            return self._peak
+
+    class _FakeInterface:
+        def __init__(self, peak: float) -> None:
+            self._peak = peak
+
+        def QueryInterface(self, _iid: object) -> _FakeMeter:
+            return _FakeMeter(self._peak)
+
+    class _FakeRawDevice:
+        def __init__(self, peak: float) -> None:
+            self._peak = peak
+
+        def Activate(self, _iid: object, _clsctx: object, _params: object) -> _FakeInterface:
+            return _FakeInterface(self._peak)
+
+    peak_holder = {"value": 0.25}
+    fake_pycaw_mod = ModuleType("pycaw.pycaw")
+    fake_pycaw_mod.IAudioMeterInformation = SimpleNamespace(_iid_="fake-iid")  # type: ignore[attr-defined]
+    fake_pycaw_mod.AudioUtilities = SimpleNamespace(  # type: ignore[attr-defined]
+        GetSpeakers=lambda: SimpleNamespace(_dev=_FakeRawDevice(peak_holder["value"]))
+    )
+    fake_pycaw_pkg = ModuleType("pycaw")
+    fake_comtypes = ModuleType("comtypes")
+    fake_comtypes.CLSCTX_ALL = 1  # type: ignore[attr-defined]
+
+    monkeypatch.setitem(sys.modules, "comtypes", fake_comtypes)
+    monkeypatch.setitem(sys.modules, "pycaw", fake_pycaw_pkg)
+    monkeypatch.setitem(sys.modules, "pycaw.pycaw", fake_pycaw_mod)
+    monkeypatch.setattr("pocket_deck.backends.windows.audio._com_scope", _noop_com_scope)
+
+    assert _is_audio_playing_fallback() is True
+
+    peak_holder["value"] = 0.0
+    assert _is_audio_playing_fallback() is False
+
+    fake_pycaw_mod.AudioUtilities = SimpleNamespace(GetSpeakers=lambda: None)  # type: ignore[attr-defined]
+    assert _is_audio_playing_fallback() is False

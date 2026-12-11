@@ -4,6 +4,14 @@ All notable changes to Pocket Deck are documented in this file.
 
 ## [Unreleased]
 
+### Added
+- Decorative 3-mode audio visualizer (`SKYLINE`, `WAVE`, `MATRIX`, plus `OFF`) driven by volume and playback state (synthetic animation, capped at 30 FPS) alongside a quieter right-sidebar hierarchy.
+- Windows `pycaw` audio peak fallback (offloaded via `asyncio.to_thread`) to detect active system playback when Windows SMTC has no session or fails to register.
+
+### Fixed
+- Fixed Win32 `_INPUT` struct size on 64-bit Windows (40 bytes via `_MOUSEINPUT` union member) so `SendInput` media keys dispatch reliably, with return-value logging and non-blocking thread offload.
+- Unlocked the Play/Pause control when `mediaSupported` is `true` even without an active SMTC session.
+
 ## [4.0.1] - 2026-12-07
 
 ### Fixed

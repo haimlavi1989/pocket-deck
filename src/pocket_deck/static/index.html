@@ -3,11 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#050608" />
+  <meta name="theme-color" content="#060a0f" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="manifest" href="/static/manifest.json" />
-  <title>POCKET DECK — Tactile Pro Console</title>
+  <link rel="icon" href="data:," />
+  <title>POCKET DECK — Hardware Console</title>
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
@@ -48,28 +49,28 @@
       <div class="deck-toast" id="toast" role="status" aria-live="polite"></div>
 
       <section class="telemetry-drawer" id="telemetry-drawer" aria-label="System Telemetry" aria-hidden="true">
-        <div class="drawer-clock-block">
+        <div class="tele-card drawer-clock-block">
           <div class="drawer-clock mono" id="clock">--:--:--</div>
           <div class="drawer-app-label mono">FOCUS: <strong id="active-app-name">DESKTOP</strong></div>
         </div>
 
-        <div class="drawer-meters">
+        <div class="tele-card drawer-meters">
           <div class="meter-row">
             <div class="meter-head mono">
-              <span>CPU</span>
+              <span>CPU LOAD</span>
               <strong id="cpu-stat">0%</strong>
             </div>
             <div class="meter-track">
-              <div class="meter-fill" id="cpu-bar-fill"></div>
+              <div class="meter-fill meter-cpu" id="cpu-bar-fill"></div>
             </div>
           </div>
           <div class="meter-row">
             <div class="meter-head mono">
-              <span>RAM</span>
+              <span>MEMORY</span>
               <strong id="ram-stat">0%</strong>
             </div>
             <div class="meter-track">
-              <div class="meter-fill" id="ram-bar-fill"></div>
+              <div class="meter-fill meter-ram" id="ram-bar-fill"></div>
             </div>
           </div>
         </div>
@@ -79,7 +80,7 @@
         <section class="keycap-deck" id="grid" aria-label="OLED Keycap Deck"></section>
 
         <aside class="sidebar" aria-label="Hardware Audio Strip">
-          <button class="side-row side-mic is-off" id="btn-mic" type="button" title="Microphone Status (Click to Toggle)">
+          <button class="side-row side-mic is-off" id="btn-mic" type="button" title="Toggle Microphone Mute/Live">
             <span class="side-left">
               <span class="side-ico" id="mic-icon-wrap"><i data-lucide="mic-off"></i></span>
               <span>MIC</span>
@@ -94,7 +95,7 @@
               <span class="side-ico" id="output-icon-wrap"><i data-lucide="headphones"></i></span>
               <span>OUT</span>
             </span>
-            <span class="side-badge" id="output-name">SPEAKER</span>
+            <span class="side-badge" id="output-name">SPEAKERS</span>
           </button>
 
           <button class="side-row side-kb" id="btn-lang" type="button" title="Switch Keyboard Layout">
@@ -105,33 +106,41 @@
             <span class="side-badge" id="lang-badge">EN</span>
           </button>
 
-          <div class="vol-fader" id="fader-track" role="slider" aria-label="Volume Fader" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" tabindex="0">
-            <div class="vol-ticks" aria-hidden="true">
-              <span class="major"></span><span></span><span></span><span></span>
-              <span class="major"></span><span></span><span></span><span></span>
-              <span class="major"></span><span></span><span></span><span></span>
-              <span class="major"></span><span></span><span></span><span></span>
-              <span class="major"></span><span></span><span></span><span></span>
-              <span class="major"></span>
+          <div class="sound-box" id="sound-box">
+            <div class="vol-header-strip">
+              <div class="vol-header-left">
+                <span class="vol-lbl">VOL</span>
+                <span class="fine-badge">FINE &middot; 1%</span>
+              </div>
+              <button class="eq-mode-pill" id="eq-label" type="button" title="Cycle Visualizer Mode (decorative animation)">
+                <span class="eq-dot"></span>
+                <span id="eq-mode-text">VIS &middot; SKYLINE</span>
+              </button>
             </div>
-            <div class="vol-fill" id="fader-fill">
-              <div class="vol-laser"></div>
+
+            <div class="vol-fader" id="fader-track" role="slider" aria-label="Volume Fader" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" tabindex="0">
+              <canvas class="eq-canvas" id="eq-canvas"></canvas>
+              <div class="vol-visual-layer">
+                <div class="vol-fill" id="fader-fill">
+                  <div class="vol-laser"></div>
+                </div>
+              </div>
+              <div class="vol-ticks" aria-hidden="true">
+                <span class="major"></span><span></span><span class="major"></span><span></span><span></span>
+                <span class="major"></span><span></span><span></span><span class="major"></span><span></span><span class="major"></span>
+              </div>
+              <div class="vol-pct mono" id="fader-val">50%</div>
             </div>
-            <div class="vol-head">
-              <span class="vol-lbl">VOL</span>
-              <span class="fine-badge">FINE &middot; 1%</span>
-            </div>
-            <div class="vol-pct mono" id="fader-val">50%</div>
           </div>
 
           <div class="side-bottom">
-            <button class="side-row side-mini side-mute is-on" id="btn-mute" type="button" title="Audio Status (Click to Toggle)">
+            <button class="side-row side-mini side-mute" id="btn-mute" type="button" title="Toggle System Mute">
               <span class="side-ico" id="mute-icon-wrap"><i data-lucide="volume-2"></i></span>
-              <span id="mute-label">LIVE</span>
+              <span id="mute-label">MUTE</span>
             </button>
-            <button class="side-row side-mini side-stream is-off" id="btn-play" type="button" title="Media Status (Click to Toggle)">
-              <span class="side-ico" id="play-icon-wrap"><i data-lucide="pause"></i></span>
-              <span id="play-label">MUTED</span>
+            <button class="side-row side-mini side-stream" id="btn-play" type="button" title="Play / Pause Media">
+              <span class="side-ico" id="play-icon-wrap"><i data-lucide="play"></i></span>
+              <span id="play-label">PLAY</span>
             </button>
           </div>
         </aside>

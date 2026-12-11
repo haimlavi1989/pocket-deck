@@ -2,7 +2,10 @@
   "use strict";
 
   const TOKEN_STORAGE_KEY = "pocket_deck_token";
+  const EQ_MODE_STORAGE_KEY = "pocket_deck_eq_mode";
   const GRID_SLOTS = 12;
+  // 3-6-3 Hardware Bento layout: Row 1 (3 wide), Row 2 (6 compact), Row 3 (3 wide)
+  const SLOT_SPANS = [2, 2, 2, 1, 1, 1, 1, 1, 1, 2, 2, 2];
   const WS_BACKOFF_MIN_MS = 1000;
   const WS_BACKOFF_MAX_MS = 15000;
   const VOLUME_THROTTLE_MS = 100;
@@ -104,7 +107,327 @@
   }
 
   /* ========================================================================
-     2. AUTH, PAIRING DIALOG & API FETCH
+     2. DECORATIVE 3-MODE AUDIO VISUALIZER (SYNTHETIC ANIMATION, 30FPS CAP)
+     ======================================================================== */
+  const EQ_MODES = ["SKYLINE", "WAVE", "MATRIX", "OFF"];
+  const EQ_COLS = 24;
+  const EQ_BAND_WEIGHTS = [
+    0.46, 0.56, 0.68, 0.78, 0.72, 0.92, 0.98, 1.00, 0.94, 0.80, 0.70, 0.84,
+    0.72, 0.80, 0.86, 0.66, 0.56, 0.60, 0.52, 0.48, 0.54, 0.46, 0.38, 0.34,
+  ];
+  const EQ_BAND_PHASES = [
+    0.0, 0.5, 1.1, 1.8, 0.4, 1.4, 2.2, 0.8, 1.6, 2.4, 0.3, 1.0,
+    1.9, 0.7, 1.5, 2.6, 0.5, 1.3, 2.1, 0.9, 1.7, 2.5, 0.6, 1.4,
+  ];
+  const eqBarLevels = new Float32Array(EQ_COLS);
+  const eqMatrixGlow = new Float32Array(EQ_COLS);
+  let eqWaveAmp = 0;
+  let eqMode = "SKYLINE";
+  let eqRafId = null;
+  let eqLastTime = 0;
+  let eqGrooveTime = 0;
+
+  function loadEqMode() {
+    try {
+      const saved = localStorage.getItem(EQ_MODE_STORAGE_KEY);
+      if (saved && EQ_MODES.includes(saved)) return saved;
+    } catch {}
+    return "SKYLINE";
+  }
+
+  function syncEqPillUI() {
+    const pill = document.getElementById("eq-label");
+    const txt = document.getElementById("eq-mode-text");
+    if (txt) txt.textContent = `VIS · ${eqMode}`;
+    if (pill) pill.classList.toggle("is-off", eqMode === "OFF");
+  }
+
+  function cycleEqMode() {
+    const nextMode = EQ_MODES[(EQ_MODES.indexOf(eqMode) + 1) % EQ_MODES.length];
+    const canvas = document.getElementById("eq-canvas");
+    sfxThock(195, 0.06);
+    vibrate(8);
+    if (canvas) canvas.classList.add("is-switching");
+    setTimeout(() => {
+      eqMode = nextMode;
+      try {
+        localStorage.setItem(EQ_MODE_STORAGE_KEY, eqMode);
+      } catch {}
+      syncEqPillUI();
+      showToast(`Visualizer → ${eqMode}`);
+      eqLastTime = 0;
+      notifyEqStateChanged();
+      if (canvas) canvas.classList.remove("is-switching");
+    }, 90);
+  }
+
+  function isEqActive() {
+    return Boolean(
+      eqMode !== "OFF" &&
+      audioSupported &&
+      mediaSupported &&
+      isStreamLive &&
+      !isMuted &&
+      currentVolume > 0 &&
+      !document.hidden
+    );
+  }
+
+  function notifyEqStateChanged() {
+    syncEqPillUI();
+    if (!eqRafId && !document.hidden) {
+      eqLastTime = 0;
+      eqRafId = requestAnimationFrame(drawEqFrame);
+    }
+  }
+
+  function stopEqLoop() {
+    if (eqRafId) {
+      cancelAnimationFrame(eqRafId);
+      eqRafId = null;
+      eqLastTime = 0;
+    }
+  }
+
+  function getEqSpectrumGradient(ctx, w) {
+    const grad = ctx.createLinearGradient(0, 0, w, 0);
+    grad.addColorStop(0.00, "#22D3EE");
+    grad.addColorStop(0.32, "#34D399");
+    grad.addColorStop(0.55, "#38BDF8");
+    grad.addColorStop(0.68, "#3B82F6");
+    grad.addColorStop(0.82, "#6366F1");
+    grad.addColorStop(0.92, "#8B5CF6");
+    grad.addColorStop(1.00, "#7C3AED");
+    return grad;
+  }
+
+  function drawEqQuietBaseline(ctx, w, h) {
+    const padX = 8;
+    const innerW = w - padX * 2;
+    const gap = 2;
+    const barW = Math.max(2, (innerW - gap * (EQ_COLS - 1)) / EQ_COLS);
+    const y = h - 2;
+    ctx.fillStyle = "rgba(148, 163, 184, 0.18)";
+    for (let i = 0; i < EQ_COLS; i++) {
+      ctx.fillRect(padX + i * (barW + gap), y, barW, 2);
+    }
+  }
+
+  function drawEqSkyline(ctx, w, h, active, ceilingPx) {
+    const padX = 8;
+    const innerW = w - padX * 2;
+    const gap = 2;
+    const barW = Math.max(2, (innerW - gap * (EQ_COLS - 1)) / EQ_COLS);
+    const spectrumGrad = getEqSpectrumGradient(ctx, w);
+    const maxDrawH = Math.max(2, ceilingPx - 2);
+
+    for (let i = 0; i < EQ_COLS; i++) {
+      const pxH = Math.min(maxDrawH, Math.max(2, eqBarLevels[i] * h));
+      const x = padX + i * (barW + gap);
+      const y = h - pxH;
+
+      if (active) {
+        ctx.save();
+        ctx.fillStyle = spectrumGrad;
+        ctx.globalAlpha = 0.55 + 0.45 * Math.min(1, pxH / Math.max(12, ceilingPx));
+        ctx.beginPath();
+        if (ctx.roundRect) {
+          ctx.roundRect(x, y, barW, pxH, [1.5, 1.5, 0.5, 0.5]);
+        } else {
+          ctx.rect(x, y, barW, pxH);
+        }
+        ctx.fill();
+        ctx.restore();
+
+        if (pxH > 6) {
+          const normX = i / (EQ_COLS - 1);
+          ctx.fillStyle = normX > 0.20 && normX < 0.46
+            ? "rgba(167, 243, 208, 0.92)"
+            : "rgba(248, 250, 252, 0.55)";
+          ctx.fillRect(x, y, barW, 1.5);
+        }
+      } else {
+        ctx.fillStyle = "rgba(148, 163, 184, 0.18)";
+        ctx.fillRect(x, y, barW, pxH);
+      }
+    }
+  }
+
+  function drawEqWave(ctx, w, h, active, ceilingPx) {
+    const usableH = Math.max(4, ceilingPx - 3);
+    const maxAmp = usableH * 0.48 * eqWaveAmp;
+    const midY = h - Math.max(3, usableH * 0.5);
+    const segs = 28;
+    const spectrumGrad = getEqSpectrumGradient(ctx, w);
+
+    const layers = [
+      { alpha: active ? 0.28 : 0.10, freq: 3.2, speed: 0.85, shift: 1.4, width: 1.5 },
+      { alpha: active ? 0.94 : 0.20, freq: 4.2, speed: 1.10, shift: 0.0, width: 2.1 },
+    ];
+
+    for (const layer of layers) {
+      ctx.save();
+      ctx.globalAlpha = layer.alpha;
+      ctx.beginPath();
+      ctx.strokeStyle = active ? spectrumGrad : "#94A3B8";
+      ctx.lineWidth = layer.width;
+      ctx.lineCap = "round";
+
+      let prevX = 0;
+      let prevY = midY;
+      ctx.moveTo(prevX, prevY);
+      for (let s = 1; s <= segs; s++) {
+        const t = s / segs;
+        const x = t * w;
+        const env = Math.sin(t * Math.PI);
+        const rawY =
+          midY +
+          Math.sin(t * Math.PI * layer.freq + eqGrooveTime * layer.speed + layer.shift) *
+            Math.cos(t * Math.PI * 1.15 - eqGrooveTime * 0.45) *
+            env *
+            maxAmp;
+        const y = Math.min(h - 2, Math.max(h - usableH, rawY));
+        ctx.quadraticCurveTo(prevX, prevY, (prevX + x) * 0.5, (prevY + y) * 0.5);
+        prevX = x;
+        prevY = y;
+      }
+      ctx.lineTo(w, midY);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawEqMatrix(ctx, w, h, active, ceilingPx) {
+    const padX = 8;
+    const innerW = w - padX * 2;
+    const dot = 2.5;
+    const rowStep = 4.5;
+    const maxDrawH = Math.max(3, ceilingPx - 2);
+    const maxRows = Math.max(1, Math.floor(maxDrawH / rowStep));
+    const colStep = (innerW - dot) / (EQ_COLS - 1);
+    const spectrumGrad = getEqSpectrumGradient(ctx, w);
+
+    for (let c = 0; c < EQ_COLS; c++) {
+      const x = Math.round(padX + c * colStep);
+      const litRows = Math.min(maxRows, Math.round((eqBarLevels[c] * h) / rowStep));
+      const glowRows = Math.min(maxRows, Math.round((eqMatrixGlow[c] * h) / rowStep));
+
+      for (let r = 0; r < maxRows; r++) {
+        const y = Math.round(h - dot - r * rowStep);
+        if (r < litRows) {
+          ctx.save();
+          ctx.fillStyle = active ? spectrumGrad : "rgba(148, 163, 184, 0.18)";
+          ctx.globalAlpha = active ? 0.55 + 0.45 * ((r + 1) / Math.max(1, litRows)) : 0.18;
+          ctx.fillRect(x, y, dot, dot);
+          ctx.restore();
+        } else if (r < glowRows && active) {
+          ctx.fillStyle = "rgba(148, 163, 184, 0.25)";
+          ctx.fillRect(x, y, dot, dot);
+        } else if (r === 0) {
+          ctx.fillStyle = "rgba(148, 163, 184, 0.18)";
+          ctx.fillRect(x, y, dot, dot);
+        }
+      }
+    }
+  }
+
+  function drawEqFrame(now) {
+    eqRafId = null;
+    if (document.hidden) return;
+    if (eqLastTime && now - eqLastTime < 33) {
+      eqRafId = requestAnimationFrame(drawEqFrame);
+      return;
+    }
+
+    const dt = eqLastTime ? Math.min(0.05, (now - eqLastTime) / 1000) : 0.033;
+    eqLastTime = now;
+
+    const canvas = document.getElementById("eq-canvas");
+    if (!canvas) return;
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    if (!w || !h) return;
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const targetW = Math.round(w * dpr);
+    const targetH = Math.round(h * dpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    const volNorm = Math.max(0, Math.min(1, currentVolume / 100));
+    const ceilingPx = volNorm * h;
+    const active = isEqActive();
+
+    if (active) {
+      eqGrooveTime += reducedMotion ? 0 : dt * 3.0;
+      eqWaveAmp += (1 - eqWaveAmp) * 0.10;
+
+      const beatPhase = (eqGrooveTime * 1.47) % (Math.PI * 2);
+      const kickPulse = Math.pow(Math.max(0, Math.sin(beatPhase)), 3);
+      const offBeat = Math.pow(Math.max(0, Math.sin(beatPhase * 2 + 1.15)), 2) * 0.50;
+
+      for (let i = 0; i < EQ_COLS; i++) {
+        const weight = EQ_BAND_WEIGHTS[i];
+        const ph = EQ_BAND_PHASES[i];
+        const groove = reducedMotion
+          ? 0.58
+          : 0.28 +
+            0.46 * Math.pow(0.5 + 0.5 * Math.sin(eqGrooveTime * (0.9 + (i % 4) * 0.17) + ph), 1.65) +
+            (i > 3 && i < 12 ? kickPulse * 0.44 : offBeat * 0.36);
+
+        const target = Math.min(1, groove * weight) * volNorm;
+        const rate = target > eqBarLevels[i] ? 0.24 : 0.09;
+        eqBarLevels[i] += (target - eqBarLevels[i]) * rate;
+
+        if (eqBarLevels[i] >= eqMatrixGlow[i]) eqMatrixGlow[i] = eqBarLevels[i];
+        else eqMatrixGlow[i] = Math.max(eqBarLevels[i], eqMatrixGlow[i] - 0.015);
+      }
+    } else {
+      eqWaveAmp += (0 - eqWaveAmp) * 0.10;
+      for (let i = 0; i < EQ_COLS; i++) {
+        eqBarLevels[i] += (0 - eqBarLevels[i]) * 0.10;
+        eqMatrixGlow[i] = Math.max(0, eqMatrixGlow[i] - 0.02);
+      }
+    }
+
+    if (eqMode === "OFF") {
+      let maxLvl = 0;
+      for (let i = 0; i < EQ_COLS; i++) maxLvl = Math.max(maxLvl, eqBarLevels[i]);
+      if (maxLvl > 0.01) drawEqSkyline(ctx, w, h, false, ceilingPx);
+      else drawEqQuietBaseline(ctx, w, h);
+    } else if (eqMode === "SKYLINE") {
+      drawEqSkyline(ctx, w, h, active, ceilingPx);
+    } else if (eqMode === "WAVE") {
+      drawEqWave(ctx, w, h, active, ceilingPx);
+    } else {
+      drawEqMatrix(ctx, w, h, active, ceilingPx);
+    }
+
+    if (reducedMotion) return;
+
+    let residual = eqWaveAmp;
+    for (let i = 0; i < EQ_COLS; i++) {
+      residual = Math.max(residual, eqBarLevels[i], eqMatrixGlow[i]);
+    }
+    if (active || residual > 0.004) {
+      eqRafId = requestAnimationFrame(drawEqFrame);
+    } else {
+      eqLastTime = 0;
+      ctx.clearRect(0, 0, w, h);
+      drawEqQuietBaseline(ctx, w, h);
+    }
+  }
+
+  /* ========================================================================
+     3. AUTH, PAIRING DIALOG & API FETCH
      ======================================================================== */
   function isValidWsSubprotocolToken(token) {
     return /^[A-Za-z0-9._~-]+$/.test(token);
@@ -212,7 +535,7 @@
   }
 
   /* ========================================================================
-     3. TELEMETRY DRAWER & CLOCK
+     4. TELEMETRY DRAWER & CLOCK
      ======================================================================== */
   function toFiniteNumber(val) {
     if (typeof val === "number" && Number.isFinite(val)) return val;
@@ -299,7 +622,7 @@
   }
 
   /* ========================================================================
-     4. 4x3 KEYCAPS + ICON COLOR + TAP/HOLD (320ms)
+     5. 3-6-3 BENTO KEYCAPS + ICON COLOR + TAP/HOLD (320ms)
      ======================================================================== */
   function safeCssColor(val) {
     if (typeof val !== "string") return "";
@@ -328,9 +651,10 @@
     keycapEls.length = 0;
 
     for (let idx = 0; idx < GRID_SLOTS; idx++) {
+      const span = SLOT_SPANS[idx] || 1;
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "keycap";
+      btn.className = `keycap span-${span}`;
       btn.dataset.slot = String(idx);
 
       const dot = document.createElement("span");
@@ -345,10 +669,7 @@
       const labelEl = document.createElement("span");
       labelEl.className = "key-label";
 
-      const subEl = document.createElement("span");
-      subEl.className = "key-sub";
-
-      oled.append(iconWrap, labelEl, subEl);
+      oled.append(iconWrap, labelEl);
 
       const progress = document.createElement("span");
       progress.className = "hold-progress";
@@ -379,19 +700,18 @@
 
     const iconWrap = el.querySelector(".key-icon");
     const labelEl = el.querySelector(".key-label");
-    const subEl = el.querySelector(".key-sub");
 
     if (!btnData) {
       el.classList.add("is-empty");
       el.classList.remove("has-hold");
       el.dataset.holdSafety = "false";
+      el.removeAttribute("title");
       applyKeycapColor(el, null);
       if (iconWrap) {
         iconWrap.dataset.icon = "";
         iconWrap.innerHTML = "";
       }
       if (labelEl) labelEl.textContent = "";
-      if (subEl) subEl.textContent = "";
       return;
     }
 
@@ -399,15 +719,13 @@
     const hasHold = Boolean(btnData.hold_label || btnData.hold_type);
     el.classList.toggle("has-hold", hasHold);
     el.dataset.holdSafety = btnData.hold_only ? "true" : "false";
+    el.title = hasHold
+      ? `${btnData.label || ""} (Hold: ${btnData.hold_label || "Secondary"})`
+      : btnData.label || "";
     applyKeycapColor(el, btnData);
 
     setLucideIcon(iconWrap, btnData.icon || "zap");
     if (labelEl) labelEl.textContent = btnData.label || "";
-    if (subEl) {
-      subEl.textContent = btnData.hold_label
-        ? `HOLD · ${btnData.hold_label}`
-        : btnData.sublabel || "";
-    }
   }
 
   function renderProfileOLED(animate = true) {
@@ -514,7 +832,7 @@
   }
 
   /* ========================================================================
-     5. PROFILES, CONTEXT & HARDWARE STATE (UNIFIED: ON = GREEN, OFF = RED)
+     6. PROFILES, CONTEXT & HARDWARE STATE (QUIET HIERARCHY + ACTION LABELS)
      ======================================================================== */
   function rebuildDeckTabs() {
     const nav = document.getElementById("deck-tabs");
@@ -601,29 +919,44 @@
     if (!supported && reason) el.title = reason;
   }
 
-  /* Audio mute: ON (unmuted/live) = GREEN ("LIVE"), OFF (muted) = RED ("MUTED") */
-  function syncMuteVisual(muted) {
-    const isNowMuted = Boolean(muted);
-    const isNowOn = !isNowMuted;
-    const muteBtn = document.getElementById("btn-mute");
-    const muteLbl = document.getElementById("mute-label");
-    muteBtn?.classList.toggle("is-on", isNowOn);
-    muteBtn?.classList.toggle("is-off", isNowMuted);
-    muteBtn?.classList.toggle("muted-state", isNowMuted);
-    setLucideIcon(document.getElementById("mute-icon-wrap"), isNowOn ? "volume-2" : "volume-x");
-    if (muteLbl) muteLbl.textContent = isNowOn ? "LIVE" : "MUTED";
+  function formatAudioDeviceName(rawName) {
+    const raw = String(rawName || "").trim();
+    if (!raw) return "OUTPUT";
+    const stripped = raw.replace(/\s*\([^)]*\)\s*/g, " ").replace(/\s+/g, " ").trim();
+    const candidate = stripped || raw;
+    const lower = candidate.toLowerCase();
+    if (lower.includes("headphone") || lower.includes("headset") || lower.includes("earphone")) {
+      return "HEADPHONES";
+    }
+    if (lower.includes("speaker")) {
+      return "SPEAKERS";
+    }
+    if (lower.includes("hdmi") || lower.includes("displayport") || lower.includes("monitor")) {
+      return "HDMI MONITOR";
+    }
+    return candidate.toUpperCase();
   }
 
-  /* Media state: ON = GREEN ("LIVE" + play icon), OFF = RED ("MUTED" + pause icon) */
+  /* Action-oriented mute button: active audio -> quiet "Mute"; muted -> crimson "Unmute" */
+  function syncMuteVisual(muted) {
+    const isNowMuted = Boolean(muted);
+    const muteBtn = document.getElementById("btn-mute");
+    const muteLbl = document.getElementById("mute-label");
+    muteBtn?.classList.toggle("is-muted-state", isNowMuted);
+    setLucideIcon(document.getElementById("mute-icon-wrap"), isNowMuted ? "volume-x" : "volume-2");
+    if (muteLbl) muteLbl.textContent = isNowMuted ? "Unmute" : "Mute";
+  }
+
+  /* Action-oriented media button: playing -> "Pause"; paused -> amber "Play" */
   function syncStreamButtonVisual(live) {
     isStreamLive = Boolean(live);
     const btn = document.getElementById("btn-play");
     const lbl = document.getElementById("play-label");
     if (!btn) return;
-    btn.classList.toggle("is-on", isStreamLive);
-    btn.classList.toggle("is-off", !isStreamLive);
-    setLucideIcon(document.getElementById("play-icon-wrap"), isStreamLive ? "play" : "pause");
-    if (lbl) lbl.textContent = isStreamLive ? "PLAYING" : "PAUSED";
+    btn.classList.toggle("is-paused-state", !isStreamLive);
+    setLucideIcon(document.getElementById("play-icon-wrap"), isStreamLive ? "pause" : "play");
+    if (lbl) lbl.textContent = isStreamLive ? "Pause" : "Play";
+    notifyEqStateChanged();
   }
 
   function setFaderUI(pct, muted = false) {
@@ -634,12 +967,13 @@
     const val = document.getElementById("fader-val");
     const track = document.getElementById("fader-track");
     if (fill) fill.style.height = `${isMuted ? 0 : clamped}%`;
-    if (val) val.textContent = isMuted ? "MUTED" : `${clamped}%`;
+    if (val) val.textContent = `${clamped}%`;
     if (track) {
       track.setAttribute("aria-valuenow", String(isMuted ? 0 : clamped));
       track.classList.toggle("muted-state", isMuted);
     }
     syncMuteVisual(isMuted);
+    notifyEqStateChanged();
     return clamped;
   }
 
@@ -667,8 +1001,9 @@
       if (val) val.textContent = "N/A";
       if (muteLbl) muteLbl.textContent = "N/A";
       faderTrack?.classList.remove("muted-state");
-      muteBtn?.classList.remove("is-on", "is-off");
-      micBtn?.classList.remove("is-on", "is-off", "is-active");
+      muteBtn?.classList.remove("is-muted-state");
+      micBtn?.classList.remove("is-on", "is-off");
+      notifyEqStateChanged();
       return;
     }
 
@@ -689,9 +1024,10 @@
     }
 
     if (aud.output_device) {
+      const rawDevice = String(aud.output_device).trim();
       const outName = document.getElementById("output-name");
-      if (outName) outName.textContent = String(aud.output_device).toUpperCase();
-      outBtn?.classList.add("is-active");
+      if (outName) outName.textContent = formatAudioDeviceName(rawDevice);
+      if (outBtn) outBtn.title = `Switch Audio Output (${rawDevice})`;
     }
   }
 
@@ -715,20 +1051,19 @@
     mediaSupported = med.supported !== false;
     mediaHasSession = med.has_session !== false;
 
-    const activeControl = mediaSupported && mediaHasSession;
-    const disabledReason = !mediaSupported
-      ? med.reason || "Media control unavailable on this platform"
-      : "No active media session";
+    const activeControl = mediaSupported;
+    const disabledReason = med.reason || "Media control unavailable on this platform";
 
     setControlSupported(playBtn, activeControl, disabledReason);
     if (!mediaSupported) {
       const lbl = document.getElementById("play-label");
-      playBtn?.classList.remove("is-on", "is-off");
       if (lbl) lbl.textContent = "N/A";
+      isStreamLive = false;
+      notifyEqStateChanged();
       return;
     }
     if (activeControl && playBtn) {
-      playBtn.title = "Media Status (Click to Toggle)";
+      playBtn.title = "Play / Pause Media";
     }
 
     const resolved = extractStreamLiveFromMedia(med);
@@ -758,14 +1093,15 @@
     setControlSupported(btn, supported, lang.reason || "Keyboard layout unavailable");
     if (lang.current) {
       const code = String(lang.current).trim().toUpperCase();
-      if (btn) btn.classList.add("is-active");
+      const isNonEnglish = code !== "" && !code.startsWith("EN");
+      if (btn) btn.classList.toggle("is-non-en", isNonEnglish);
       const badge = document.getElementById("lang-badge");
       if (badge) badge.textContent = code;
     }
   }
 
   /* ========================================================================
-     6. STUDIO VERTICAL VOLUME FADER (FINE-SCRUB + SINGLE-FLIGHT THROTTLE)
+     7. STUDIO VERTICAL VOLUME FADER (FINE-SCRUB + SINGLE-FLIGHT THROTTLE)
      ======================================================================== */
   function setupVerticalFader() {
     const track = document.getElementById("fader-track");
@@ -901,7 +1237,7 @@
   }
 
   /* ========================================================================
-     7. WEBSOCKET CONNECTION
+     8. WEBSOCKET CONNECTION
      ======================================================================== */
   function connectWebSocket() {
     const token = getAuthToken();
@@ -981,7 +1317,7 @@
   }
 
   /* ========================================================================
-     8. STATIC BINDINGS, SHORTCUTS & INIT
+     9. STATIC BINDINGS, SHORTCUTS & INIT
      ======================================================================== */
   function setupBindings() {
     document.getElementById("profile-pill")?.addEventListener("click", toggleProfilePin);
@@ -990,6 +1326,7 @@
     document.getElementById("btn-auth")?.addEventListener("click", openAuthModal);
     document.getElementById("btn-auth-cancel")?.addEventListener("click", closeAuthModal);
     document.getElementById("btn-auth-submit")?.addEventListener("click", savePairingToken);
+    document.getElementById("eq-label")?.addEventListener("click", cycleEqMode);
 
     document.getElementById("token-input")?.addEventListener("keydown", (e) => {
       if (e.key === "Enter") savePairingToken();
@@ -1047,7 +1384,7 @@
     });
 
     document.getElementById("btn-play")?.addEventListener("click", async () => {
-      if (!mediaSupported || !mediaHasSession || mediaToggleInFlight) return;
+      if (!mediaSupported || mediaToggleInFlight) return;
       sfxThock(185, 0.08);
       vibrate(10);
 
@@ -1104,6 +1441,20 @@
         if (target?.dataset.profile) selectProfile(target.dataset.profile);
       }
     });
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        stopEqLoop();
+      } else {
+        eqLastTime = 0;
+        notifyEqStateChanged();
+      }
+    });
+
+    window.addEventListener("resize", () => {
+      eqLastTime = 0;
+      notifyEqStateChanged();
+    });
   }
 
   async function loadConfigAndConnect() {
@@ -1139,7 +1490,17 @@
       }
     };
 
+    const shouldUseMediaFallback = () => {
+      const host = window.location.hostname;
+      if (host === "localhost" || host === "127.0.0.1" || host === "::1") return false;
+      const coarse = window.matchMedia?.("(pointer: coarse)")?.matches;
+      const touchPoints = navigator.maxTouchPoints > 0;
+      const mobileUa = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
+      return Boolean(coarse || (touchPoints && mobileUa));
+    };
+
     const startMediaFallback = async () => {
+      if (!shouldUseMediaFallback()) return false;
       if (fallbackActive && fallbackVideo && !fallbackVideo.paused) return true;
       try {
         if (!fallbackVideo) {
@@ -1209,9 +1570,15 @@
       await startMediaFallback();
     };
 
+    const ensureAwakeOnGesture = async () => {
+      if (document.visibilityState !== "visible") return;
+      if (await requestNativeLock()) return;
+      await startMediaFallback();
+    };
+
     requestNativeLock();
-    document.addEventListener("pointerdown", ensureAwake, { passive: true });
-    document.addEventListener("touchend", ensureAwake, { passive: true });
+    document.addEventListener("pointerdown", ensureAwakeOnGesture, { passive: true });
+    document.addEventListener("touchend", ensureAwakeOnGesture, { passive: true });
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") {
         ensureAwake();
@@ -1224,6 +1591,7 @@
 
   async function init() {
     bootstrapTokenFromUrl();
+    eqMode = loadEqMode();
     syncMuteVisual(isMuted);
     syncStreamButtonVisual(isStreamLive);
     if (window.lucide && typeof window.lucide.createIcons === "function") {
@@ -1235,6 +1603,7 @@
     updateClock();
     setInterval(updateClock, 1000);
     enableKeepAwake();
+    notifyEqStateChanged();
     await loadConfigAndConnect();
   }
 
