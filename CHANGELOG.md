@@ -4,6 +4,9 @@ All notable changes to Pocket Deck are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- CI now also runs the quality gates, test suite and packaging smoke test on `macos-latest`, so macOS regressions surface in pull requests.
+
 ## [4.1.0] - 2026-12-11
 
 ### Added
