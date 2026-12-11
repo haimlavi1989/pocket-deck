@@ -1,3 +1,4 @@
+import builtins
 import ctypes
 import os
 import time
@@ -8,7 +9,26 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from pocket_deck import actions
+from pocket_deck.backends.protocols import UnsupportedPlatformError
 from pocket_deck.models import ButtonConfig
+
+
+def _fake_pyautogui(keyboard_mapping: dict[str, object]) -> MagicMock:
+    fake = MagicMock()
+    fake.platformModule = SimpleNamespace(keyboardMapping=keyboard_mapping)
+    return fake
+
+
+def _block_pyautogui_import(monkeypatch: pytest.MonkeyPatch, error: BaseException) -> None:
+    real_import = builtins.__import__
+
+    def fake_import(name: str, *args: object, **kwargs: object) -> object:
+        if name == "pyautogui":
+            raise error
+        return real_import(name, *args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.delitem(__import__("sys").modules, "pyautogui", raising=False)
+    monkeypatch.setattr(builtins, "__import__", fake_import)
 
 
 @pytest.mark.parametrize(
@@ -169,3 +189,64 @@ def test_execute_action_rejects_bad_macro_or_unsupported_type() -> None:
 
     with pytest.raises(ValueError, match="Unsupported action type"):
         actions.execute_action("language", None, {})
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        SystemExit("NOTE: You must install tkinter on Linux to use MouseInfo."),
+        KeyError("DISPLAY"),
+        ImportError("No module named 'Xlib'"),
+    ],
+)
+def test_get_pyautogui_turns_load_failures_into_unsupported(
+    error: BaseException, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(actions, "OS_NAME", "linux")
+    _block_pyautogui_import(monkeypatch, error)
+
+    with pytest.raises(UnsupportedPlatformError, match="X11 session"):
+        actions._run_hotkey(["ctrl", "t"])
+
+
+@pytest.mark.parametrize(
+    ("os_name", "keys", "missing"),
+    [
+        ("darwin", ["win", "d"], "win"),
+        ("linux", ["volumeup"], "volumeup"),
+        ("linux", ["ctrl", "PlayPause"], "PlayPause"),
+    ],
+)
+def test_run_hotkey_rejects_keys_the_platform_cannot_send(
+    os_name: str, keys: list[str], missing: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(actions, "OS_NAME", os_name)
+    fake = _fake_pyautogui({"ctrl": 37, "command": 55, "d": 2, "win": None, "volumeup": None})
+    monkeypatch.setattr(actions, "_get_pyautogui", lambda: fake)
+
+    with pytest.raises(UnsupportedPlatformError, match=f"Key\\(s\\) {missing} cannot be sent"):
+        actions._run_hotkey(keys)
+
+    fake.hotkey.assert_not_called()
+
+
+def test_run_hotkey_sends_fully_mapped_keys_off_windows(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(actions, "OS_NAME", "linux")
+    fake = _fake_pyautogui({"ctrl": 37, "shift": 50, "p": 33, "P": 33})
+    monkeypatch.setattr(actions, "_get_pyautogui", lambda: fake)
+
+    actions._run_hotkey(["Ctrl", "Shift", "P"])
+
+    fake.hotkey.assert_called_once_with("Ctrl", "Shift", "P")
+
+
+def test_run_hotkey_windows_fallback_does_not_check_key_mapping(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(actions, "OS_NAME", "windows")
+    fake = _fake_pyautogui({"volumeup": None})
+    monkeypatch.setattr(actions, "_get_pyautogui", lambda: fake)
+
+    actions._run_hotkey(["volumeup"])
+
+    fake.hotkey.assert_called_once_with("volumeup")
