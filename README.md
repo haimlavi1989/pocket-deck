@@ -45,7 +45,7 @@ Run `pocket-deck` from a terminal inside your desktop session, not over SSH, so 
 macOS support is checked in CI only so far; it has not been tested on a real Mac yet. See [TESTING.md](TESTING.md#manual-macos-check) for the manual check.
 
 - **Accessibility permission for hotkeys.** macOS drops synthetic key presses from apps it has not approved, without an error. Open **System Settings → Privacy & Security → Accessibility** and turn on the app that runs `pocket-deck` (Terminal, iTerm or your editor), then restart `pocket-deck`.
-- **Key names.** `ctrl` in a hotkey is sent as `command` on macOS. There is no `win` key on macOS, and `playpause` is not a key name it can send. Such keys return an error in the app instead of being dropped silently.
+- **Key names.** The code sends `ctrl` in a hotkey as `command` on macOS, so a `["ctrl", "t"]` button is meant to act as ⌘T. This has not been confirmed on a real Mac yet; step 7 of the [manual macOS check](TESTING.md#manual-macos-check) confirms it, so don't rely on it until someone has run that check. pyautogui has no `win` or `playpause` key on macOS, so such keys return an error in the app instead of being dropped silently.
 - **App launch** uses `open -a <name>`, so set a `darwin` entry in an `app` action, for example `{"darwin": "Safari"}`.
 - **Lock** puts the display to sleep (`pmset displaysleepnow`). It locks the Mac only if *Require password after screen saver begins or display is turned off* is set to *Immediately*.
 - **Audio, media, auto-profiles and keyboard layout** are not supported on macOS yet; their controls show as unavailable.
