@@ -134,9 +134,32 @@ def test_mutations_issue_pactl_commands(
     assert mutations == expected
 
 
-def test_step_volume_is_relative_to_current_level(fake_pactl: FakePactl) -> None:
+def test_step_volume_is_one_relative_pactl_change(fake_pactl: FakePactl) -> None:
     PulseAudioBackend().step_volume(-5)
-    assert ("set-sink-volume", "@DEFAULT_SINK@", "66%") in fake_pactl.calls
+    writes = [c for c in fake_pactl.calls if c[0] == "set-sink-volume"]
+    assert writes == [("set-sink-volume", "@DEFAULT_SINK@", "-5%")]
+    # The default sink in the fixture is muted at 71%, so the step unmutes it.
+    assert ("set-sink-mute", "@DEFAULT_SINK@", "0") in fake_pactl.calls
+
+
+def test_step_volume_caps_a_step_that_ends_above_100(monkeypatch: pytest.MonkeyPatch) -> None:
+    loud = SINKS.replace("Mute: yes", "Mute: no").replace("70%", "103%").replace("72%", "103%")
+    fake = FakePactl({("list", "sinks"): loud})
+    monkeypatch.setattr(subprocess, "run", fake)
+
+    state = PulseAudioBackend().step_volume(5)
+
+    writes = [c for c in fake.calls if c[0] == "set-sink-volume"]
+    assert writes == [
+        ("set-sink-volume", "@DEFAULT_SINK@", "+5%"),
+        ("set-sink-volume", "@DEFAULT_SINK@", "100%"),
+    ]
+    assert state.volume == 100
+
+
+def test_step_volume_of_zero_changes_nothing(fake_pactl: FakePactl) -> None:
+    PulseAudioBackend().step_volume(0)
+    assert not any(c[0].startswith("set-") for c in fake_pactl.calls)
 
 
 def test_cycle_output_device_wraps_and_moves_running_streams(fake_pactl: FakePactl) -> None:
@@ -171,6 +194,9 @@ def test_against_real_pulseaudio_server() -> None:
 
     assert backend.set_volume(37).volume == 37
     assert backend.step_volume(5).volume == 42
+    assert backend.step_volume(-5).volume == 37
+    assert backend.set_volume(98).volume == 98
+    assert backend.step_volume(5).volume == 100
     muted = backend.get_state().muted
     assert backend.toggle_mute().muted is (not muted)
     mic = backend.get_state().mic_muted

@@ -8,7 +8,7 @@ All notable changes to Pocket Deck are documented in this file.
 - CI now also runs the quality gates, test suite and packaging smoke test on `macos-latest`, so macOS regressions surface in pull requests.
 
 ### Added
-- Linux audio backend (`PulseAudioBackend`) that drives master volume, mute, microphone mute and output switching through `pactl`, so it works with PulseAudio and with PipeWire's `pipewire-pulse`. It is used automatically when `pactl` is installed; without a reachable audio server the controls stay marked unsupported. A CI job runs it against a real PulseAudio server with virtual devices.
+- Linux audio backend (`PulseAudioBackend`) that drives master volume, mute, microphone mute and output switching through `pactl`, so it works with PulseAudio and with PipeWire's `pipewire-pulse`. It is used automatically when `pactl` is installed; without a reachable audio server the controls stay marked unsupported. Volume steps are one relative change, capped at 100%. A CI job runs it against a real PulseAudio server with virtual devices.
 
 ## [4.1.0] - 2026-12-11
 
