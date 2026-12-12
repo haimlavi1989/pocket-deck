@@ -23,7 +23,8 @@ from pocket_deck.state import (
 )
 
 
-def test_build_default_backends_selects_by_platform() -> None:
+def test_build_default_backends_selects_by_platform(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("DISPLAY", raising=False)
     win = build_default_backends("Windows")
     assert isinstance(win.audio, WindowsAudioBackend)
     assert isinstance(win.media, WindowsMediaBackend)

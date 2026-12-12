@@ -562,6 +562,7 @@ def test_unsupported_platform_controls_return_501_and_match_ws_contract(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("POCKET_DECK_TOKEN", TEST_TOKEN)
+    monkeypatch.delenv("DISPLAY", raising=False)
     cfg = tmp_path / "config.json"
     cfg.write_text(json.dumps(FIXTURE_CONFIG), encoding="utf-8")
 

@@ -1,6 +1,8 @@
+import json
 import logging
 import os
 import sys
+from importlib.resources import files
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -95,6 +97,10 @@ def test_models_profile_resolution_and_language_validation() -> None:
     )
     assert cfg.resolve_profile_id("Cursor.exe", "main.py") == "ide"
     assert cfg.resolve_profile_id("notepad.exe", "notes.txt") == "default"
+    # Linux and macOS report process names without the .exe suffix.
+    assert cfg.resolve_profile_id("cursor", "main.py") == "ide"
+    assert cfg.resolve_profile_id("Cursor", "") == "ide"
+    assert cfg.resolve_profile_id("cursorx", "main.py") == "default"
 
     with pytest.raises(ValidationError):
         ButtonConfig.model_validate(
@@ -387,3 +393,22 @@ def test_registry_execute_hold_and_hold_only(monkeypatch: pytest.MonkeyPatch) ->
         ("hotkey", ["ctrl", "shift", "t"]),
         ("lock", None),
     ]
+
+
+def test_bundled_profiles_match_linux_process_names() -> None:
+    raw = files("pocket_deck").joinpath("default_config.json").read_text(encoding="utf-8")
+    cfg = DeckConfig.model_validate(json.loads(raw))
+    assert cfg.resolve_profile_id("firefox", "Inbox") == "browser"
+    assert cfg.resolve_profile_id("chrome", "") == "browser"
+    assert cfg.resolve_profile_id("code", "main.py") == "cursor"
+    assert cfg.resolve_profile_id("firefox.exe", "Inbox") == "browser"
+
+
+def test_profile_without_exe_suffix_matches_windows_process() -> None:
+    cfg = DeckConfig.model_validate(
+        {
+            "buttons": [],
+            "profiles": {"ide": {"label": "IDE", "match_processes": ["code"], "buttons": []}},
+        }
+    )
+    assert cfg.resolve_profile_id("Code.exe", "") == "ide"
