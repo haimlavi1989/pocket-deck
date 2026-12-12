@@ -3,12 +3,13 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 
-from pocket_deck.backends.linux.media import MprisMediaBackend, _Player
+from pocket_deck.backends.linux.media import DBUS_TIMEOUT_S, MprisMediaBackend, _Player
 from pocket_deck.backends.protocols import UnsupportedPlatformError
 
 pytest.importorskip("jeepney")
@@ -59,9 +60,9 @@ def session_bus(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
         proc.wait(timeout=5)
 
 
-def _start_player(name: str, title: str, status: str) -> subprocess.Popen[str]:
+def _start_player(name: str, title: str, status: str, mode: str = "") -> subprocess.Popen[str]:
     proc = subprocess.Popen(
-        [sys.executable, str(FAKE_PLAYER), name, title, status],
+        [sys.executable, str(FAKE_PLAYER), name, title, status, mode],
         stdout=subprocess.PIPE,
         text=True,
         env=os.environ.copy(),
@@ -106,4 +107,35 @@ def test_controls_the_playing_player_over_a_paused_one(session_bus: str) -> None
         assert (resumed.is_playing, resumed.title) == (True, "Podcast")
     finally:
         _stop(paused)
+        _stop(playing)
+
+
+def test_a_refused_command_is_reported_as_unsupported(session_bus: str) -> None:
+    player = _start_player("limited", "Radio", "Playing", "refuse")
+    try:
+        backend = MprisMediaBackend()
+        with pytest.raises(UnsupportedPlatformError, match="'limited' did not accept the Next"):
+            asyncio.run(backend.next_track())
+        assert asyncio.run(backend.toggle_play_pause()).status == "paused"
+    finally:
+        _stop(player)
+
+
+def test_a_hung_player_is_skipped_on_later_polls(session_bus: str) -> None:
+    hung = _start_player("aaa_hung", "Stuck", "Playing", "hang")
+    playing = _start_player("zzz_ok", "Song B", "Playing")
+    try:
+        backend = MprisMediaBackend()
+        first_start = time.monotonic()
+        first = asyncio.run(backend.get_state())
+        first_took = time.monotonic() - first_start
+        assert first.title == "Song B"
+        assert first_took >= DBUS_TIMEOUT_S * 0.9
+
+        second_start = time.monotonic()
+        second = asyncio.run(backend.get_state())
+        assert second.title == "Song B"
+        assert time.monotonic() - second_start < DBUS_TIMEOUT_S / 2
+    finally:
+        _stop(hung)
         _stop(playing)

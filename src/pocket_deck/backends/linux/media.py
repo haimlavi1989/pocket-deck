@@ -20,6 +20,9 @@ MPRIS_PREFIX = "org.mpris.MediaPlayer2."
 MPRIS_PATH = "/org/mpris/MediaPlayer2"
 PLAYER_IFACE = "org.mpris.MediaPlayer2.Player"
 DBUS_TIMEOUT_S = 1.0
+# A player that does not answer is skipped for this long, so one hung player cannot
+# stall every 0.6 s poll by the full D-Bus timeout.
+UNRESPONSIVE_COOLDOWN_S = 30.0
 
 _STATUS_MAP: dict[str, MediaStatus] = {
     "Playing": "playing",
@@ -57,6 +60,9 @@ class _Player:
 class MprisMediaBackend:
     """Play/pause and track skipping for the active MPRIS player on the session bus."""
 
+    def __init__(self) -> None:
+        self._skip_until: dict[str, float] = {}
+
     def _call(self, conn: Any, address: Any, method: str) -> Any:
         from jeepney import new_method_call
         from jeepney.wrappers import unwrap_msg
@@ -73,7 +79,10 @@ class MprisMediaBackend:
             conn.send_and_get_reply(message_bus.ListNames(), timeout=DBUS_TIMEOUT_S)
         )[0]
         players: list[_Player] = []
+        now = time.monotonic()
         for name in sorted(n for n in names if n.startswith(MPRIS_PREFIX)):
+            if self._skip_until.get(name, 0.0) > now:
+                continue
             address = DBusAddress(MPRIS_PATH, bus_name=name, interface=PLAYER_IFACE)
             try:
                 props = unwrap_msg(
@@ -81,7 +90,9 @@ class MprisMediaBackend:
                 )[0]
             except Exception:
                 logger.debug("Skipping unresponsive MPRIS player %s", name, exc_info=True)
+                self._skip_until[name] = now + UNRESPONSIVE_COOLDOWN_S
                 continue
+            self._skip_until.pop(name, None)
             players.append(_Player(name, props))
         players.sort(key=lambda p: _STATUS_RANK.get(p.status, 3))
         return players
@@ -106,7 +117,13 @@ class MprisMediaBackend:
                 target = DBusAddress(
                     MPRIS_PATH, bus_name=players[0].bus_name, interface=PLAYER_IFACE
                 )
-                self._call(conn, target, action)
+                try:
+                    self._call(conn, target, action)
+                except Exception as exc:
+                    player = players[0].bus_name.removeprefix(MPRIS_PREFIX)
+                    raise UnsupportedPlatformError(
+                        f"The media player '{player}' did not accept the {action} command"
+                    ) from exc
                 time.sleep(0.1)  # players apply the command asynchronously
                 players = self._players(conn)
 

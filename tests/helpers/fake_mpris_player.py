@@ -1,7 +1,8 @@
 """A minimal MPRIS player for tests: serves PlaybackStatus/Metadata and Player methods.
 
-Run as ``python fake_mpris_player.py NAME TITLE STATUS``; it prints READY once its bus
-name is registered and serves until it is terminated.
+Run as ``python fake_mpris_player.py NAME TITLE STATUS [MODE]``; it prints READY once its
+bus name is registered and serves until it is terminated. MODE ``refuse`` answers Next with
+a D-Bus error, and ``hang`` never answers GetAll.
 """
 
 import sys
@@ -15,6 +16,7 @@ PLAYER_IFACE = "org.mpris.MediaPlayer2.Player"
 
 def main() -> None:
     name, title, status = sys.argv[1], sys.argv[2], sys.argv[3]
+    mode = sys.argv[4] if len(sys.argv) > 4 else ""
     tracks = [title, f"{title} (next)"]
     state: dict[str, str] = {"status": status}
     track = [0]
@@ -38,8 +40,12 @@ def main() -> None:
         if msg.header.message_type != MessageType.method_call:
             continue
         member = msg.header.fields.get(HeaderFields.member)
+        if member == "GetAll" and mode == "hang":
+            continue
         if member == "GetAll":
             reply = new_method_return(msg, "a{sv}", (props(),))
+        elif member == "Next" and mode == "refuse":
+            reply = new_error(msg, "org.mpris.MediaPlayer2.Player.Error.NotSupported")
         elif member == "PlayPause":
             state["status"] = "Paused" if state["status"] == "Playing" else "Playing"
             reply = new_method_return(msg)
