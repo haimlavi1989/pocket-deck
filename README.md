@@ -52,7 +52,7 @@ flowchart LR
 - `models.py` — Pydantic v2 config & runtime state schemas (`DeckConfig`, `SystemState`, `StateEnvelope`), URL scheme allowlisting (`http`, `https`, `ms-settings`), profile matching, and cyclic macro validation.
 - `registry.py` — `CommandRegistry` routing built-in hardware commands and config-defined button actions.
 - `actions.py` — OS-level execution for `hotkey`, `url`, `app`, `lock`, and `macro` actions.
-- `backends/` — Platform abstraction (`protocols.py`) with `Windows*` implementations (`windows/` package: `audio.py`, `media.py`, `system.py`) an X11 foreground-window monitor for Linux (`linux/monitor.py`), and honest `Null*` implementations (`null.py`) for everything not yet supported. See [docs/DESIGN.md](docs/DESIGN.md) for architecture decision records (ADRs).
+- `backends/` — Platform abstraction (`protocols.py`) with `Windows*` implementations (`windows/` package: `audio.py`, `language.py`, `media.py`, `monitor.py`), an X11 foreground-window monitor for Linux (`linux/monitor.py`), and honest `Null*` implementations (`null.py`) for everything not yet supported. See [docs/DESIGN.md](docs/DESIGN.md) for architecture decision records (ADRs).
 - `default_config.json` & `static/` — Packaged fallback configuration and offline PWA assets loaded via `importlib.resources`.
 
 ## Quick Start

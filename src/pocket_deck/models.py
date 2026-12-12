@@ -3,6 +3,12 @@ from urllib.parse import urlparse
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+
+def _process_key(name: str) -> str:
+    """Normalise a process name so ``firefox.exe`` on Windows and ``firefox`` elsewhere match."""
+    return name.strip().lower().removesuffix(".exe")
+
+
 ActionType = Literal["hotkey", "url", "app", "lock", "macro", "language"]
 ALLOWED_URL_SCHEMES = frozenset({"http", "https", "ms-settings"})
 
@@ -101,13 +107,13 @@ class DeckConfig(BaseModel):
         return {btn.id: btn for btn in [*self.audio_bar, *self.buttons, *profile_buttons]}
 
     def resolve_profile_id(self, process_name: str, window_title: str) -> str:
-        proc = process_name.strip().lower()
+        proc = _process_key(process_name)
         title = window_title.strip().lower()
         if not proc and not title:
             return "default"
 
         for profile_id, profile in self.profiles.items():
-            proc_matches = any(p.lower() == proc for p in profile.match_processes if proc)
+            proc_matches = any(_process_key(p) == proc for p in profile.match_processes if proc)
             title_matches = any(t.lower() in title for t in profile.match_titles if title)
             if proc_matches or title_matches:
                 return profile_id
