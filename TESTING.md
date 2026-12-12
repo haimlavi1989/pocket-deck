@@ -2,8 +2,6 @@
 
 This page explains what the automated checks prove on each operating system, what they cannot prove, and how to check a real Mac by hand. To run the checks locally, see [CONTRIBUTING.md](CONTRIBUTING.md#local-quality-gates).
 
-Items marked **pending** are in open pull requests and are not on `main` yet.
-
 ## What CI checks
 
 Every pull request into `main`, and every push to `main`, runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
@@ -13,12 +11,12 @@ Every pull request into `main`, and every push to `main`, runs [`.github/workflo
 | `quality-and-tests` | Ubuntu, Windows and macOS, each with Python 3.11 and 3.12 | Formatting (`ruff format --check`), lint (`ruff check`), strict typing (`mypy` for that OS), and the full test suite with at least 80% coverage. Hardware calls are replaced by fakes, so the suite proves the logic and the API contract on each OS, not the effect on real devices. |
 | `packaging-smoke-test` | Ubuntu, Windows and macOS | The non-editable wheel installs, `pocket-deck --help` runs, and the packaged config and web assets load outside the repository (`scripts/smoke_wheel.py`). |
 | `dependency-audit` | Ubuntu | `pip-audit` reports known vulnerabilities in dependencies. It does not block a merge. |
-| `linux-audio-integration` (pending, #19) | Ubuntu | Starts a real PulseAudio server with virtual speakers, headphones and microphone, then checks volume, mute, mic mute and output switching through `pactl`. |
+| `linux-audio-integration` | Ubuntu | Starts a real PulseAudio server with virtual speakers, headphones and microphone, then checks volume, mute, mic mute and output switching through `pactl`. |
 
 Some Linux tests inside `quality-and-tests` use real system services when the runner has them, and skip otherwise:
 
-- **Media, MPRIS** (pending, #20): starts a private D-Bus session bus with two fake media players and checks play/pause, next, previous and which player wins. Needs `dbus-daemon`.
-- **Foreground window, X11** (pending, #21): starts a real X server (`Xvfb`) with helper windows and checks that the active window's title and process are read correctly. Needs `Xvfb`.
+- **Media, MPRIS**: starts a private D-Bus session bus with two fake media players and checks play/pause, next, previous and which player wins. Needs `dbus-daemon`.
+- **Foreground window, X11**: starts a real X server (`Xvfb`) with helper windows and checks that the active window's title and process are read correctly. Needs `Xvfb`.
 
 ## What CI cannot prove
 
@@ -42,7 +40,7 @@ About 10 minutes on any Mac with Python 3.11 or newer. Note the macOS version, t
 5. **Hotkey without permission.** Open Safari or Chrome, then tap **Snap Left** on the phone. Expected: no new tab, because macOS drops the key until Terminal has Accessibility permission. Note whether macOS shows a permission prompt.
 6. **Grant permission.** Open **System Settings → Privacy & Security → Accessibility**, turn on **Terminal**, then stop and restart `pocket-deck`.
 7. **Hotkey with permission.** With the browser in front, tap **Snap Left** again. Expected: a new tab opens (`ctrl` is sent as `command`).
-8. **Windows-only key.** Tap **Desktop** (`win+d`). Expected on `main`: nothing happens. Expected with #18 (pending): the app shows an error that the key cannot be sent on this platform.
+8. **Windows-only key.** Tap **Desktop** (`win+d`). Expected: the app shows an error that the key cannot be sent on this platform, and nothing else happens.
 9. **URL and app.** Tap **Gemini**. Expected: it opens in the default browser. Tap **Terminal**. Expected: Terminal comes to the front or opens.
 10. **Unsupported panels.** Expected: the volume fader, mic, output switch and media controls show as unavailable or disabled, and nothing crashes.
 11. **Lock.** Hold **Lock PC**. Expected: the display goes to sleep.
