@@ -58,7 +58,9 @@ def _parse_devices(output: str, header: str) -> list[_Device]:
         elif key == "Volume" and not raw.startswith("\t\t"):
             percents = [int(p) for p in _PERCENT_RE.findall(value)]
             if percents:
-                current.volume = max(0, min(100, round(sum(percents) / len(percents))))
+                # Kept unclamped: pactl allows levels above 100%, and step_volume
+                # needs to see them to cap them. get_state clamps for the UI.
+                current.volume = max(0, round(sum(percents) / len(percents)))
         elif key == "Monitor of Sink":
             current.is_monitor = value not in {"", "n/a"}
     return [d for d in devices if d.name]
@@ -103,15 +105,24 @@ class PulseAudioBackend:
         sources = _parse_devices(self._run("list", "sources"), "Source #")
         return info, sinks, sources
 
+    @staticmethod
+    def _default_sink(info: dict[str, str], sinks: list[_Device]) -> _Device | None:
+        default_sink = info.get("Default Sink", "")
+        return next((s for s in sinks if s.name == default_sink), sinks[0] if sinks else None)
+
     def get_state(self) -> AudioState:
         try:
-            info, sinks, sources = self._snapshot()
+            snapshot = self._snapshot()
         except UnsupportedPlatformError:
             return AudioState(supported=False)
+        return self._state_from(snapshot)
 
-        default_sink = info.get("Default Sink", "")
+    def _state_from(
+        self, snapshot: tuple[dict[str, str], list[_Device], list[_Device]]
+    ) -> AudioState:
+        info, sinks, sources = snapshot
         default_source = info.get("Default Source", "")
-        sink = next((s for s in sinks if s.name == default_sink), sinks[0] if sinks else None)
+        sink = self._default_sink(info, sinks)
         source = next((s for s in sources if s.name == default_source), None)
 
         if sink is None:
@@ -121,7 +132,7 @@ class PulseAudioBackend:
         active = sink.description or sink.name
         return AudioState(
             supported=True,
-            volume=sink.volume,
+            volume=min(100, sink.volume),
             muted=sink.muted,
             mic_muted=source.muted if source is not None and not source.is_monitor else False,
             output_device=active,
@@ -136,8 +147,23 @@ class PulseAudioBackend:
         return self.get_state()
 
     def step_volume(self, delta: int) -> AudioState:
-        current = self.get_state().volume
-        return self.set_volume(current + delta)
+        step = max(-100, min(100, int(delta)))
+        if step == 0:
+            return self.get_state()
+        # One relative change, applied atomically by the audio server, so two quick
+        # taps cannot both read the same starting level. pactl has no way to cap a
+        # relative change, so a step that ends above 100% is corrected with a
+        # second, absolute call. That only happens near the top of the range.
+        self._run("set-sink-volume", "@DEFAULT_SINK@", f"{step:+d}%")
+        snapshot = self._snapshot()
+        sink = self._default_sink(snapshot[0], snapshot[1])
+        if sink is not None and sink.volume > 100:
+            return self.set_volume(100)
+        if sink is not None and sink.muted and sink.volume > 0:
+            # Same as set_volume: changing the level to something audible unmutes.
+            self._run("set-sink-mute", "@DEFAULT_SINK@", "0")
+            return self.get_state()
+        return self._state_from(snapshot)
 
     def toggle_mute(self) -> AudioState:
         self._run("set-sink-mute", "@DEFAULT_SINK@", "toggle")
