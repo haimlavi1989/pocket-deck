@@ -4,6 +4,9 @@ All notable changes to Pocket Deck are documented in this file.
 
 ## [Unreleased]
 
+### Documentation
+- README sections on running Pocket Deck on Linux and macOS (requirements, the macOS Accessibility permission, and what is still pending), and a new `TESTING.md` that lists what CI proves on each OS, what it cannot prove, and a manual macOS check.
+
 ### Changed
 - CI now also runs the quality gates, test suite and packaging smoke test on `macos-latest`, so macOS regressions surface in pull requests.
 

@@ -23,6 +23,38 @@ Pocket Deck pairs a mobile-first web/PWA interface (`src/pocket_deck/static/inde
 | Foreground Auto-Profiles (`GetForegroundWindow`) | Full | Stub / Not yet supported | Stub / Not yet supported |
 | Keyboard Layout Switcher (`GetKeyboardLayoutList` / 64-bit HKL) | Full | Stub / Not yet supported | Stub / Not yet supported |
 
+### Linux and macOS status
+
+Linux and macOS support is being added in stages. The table above shows what is merged. These pieces are in open pull requests and are **pending** until they merge:
+
+- **Clear hotkey errors off Windows** ([#18](https://github.com/haimlavi1989/pocket-deck/pull/18)): keys the platform cannot send, or a missing X display, return an error in the app instead of failing silently.
+- **Linux audio** ([#19](https://github.com/haimlavi1989/pocket-deck/pull/19)): volume, mute, mic mute and output switching through PulseAudio or PipeWire.
+- **Linux media** ([#20](https://github.com/haimlavi1989/pocket-deck/pull/20)): play/pause, next, previous and the playing title through MPRIS (Spotify, VLC, browsers).
+- **Linux auto-profiles** ([#21](https://github.com/haimlavi1989/pocket-deck/pull/21)): foreground window detection on X11.
+
+Not started yet: per-OS key names and bundled profiles (the bundled profiles list Windows process names such as `chrome.exe`), macOS audio, media and foreground detection, and keyboard layout switching on Linux and macOS.
+
+### Running on Linux
+
+Run `pocket-deck` from a terminal inside your desktop session, not over SSH, so it can reach the display, the audio server and the session bus.
+
+- **X11 session for hotkeys and auto-profiles.** Hotkeys are sent through X11, and the foreground window is read from X11. On a Wayland desktop only XWayland apps receive keys and are detected, so pick the Xorg session at login (on Ubuntu: "Ubuntu on Xorg") if you rely on them.
+- **tkinter for hotkeys.** `pyautogui` needs it. Install it with your system package manager, for example `sudo apt install python3-tk` or `sudo dnf install python3-tkinter`, matching the Python version you run.
+- **`pactl` for audio** (pending, #19). It ships in the `pulseaudio-utils` package on Debian, Ubuntu and Fedora. It works with PulseAudio and with PipeWire through `pipewire-pulse`.
+- **D-Bus session bus for media** (pending, #20). Every desktop session has one. The Python client, `jeepney`, is installed automatically on Linux.
+- **X authority for auto-profiles** (pending, #21). Desktop sessions set `XAUTHORITY` or create `~/.Xauthority`. If the server log says foreground window detection is off, check that one of them exists.
+- **Keyboard layout switching** is not supported on Linux yet.
+
+### Running on macOS
+
+macOS support is checked in CI only so far; it has not been tested on a real Mac yet. See [TESTING.md](TESTING.md#manual-macos-check) for the manual check.
+
+- **Accessibility permission for hotkeys.** macOS drops synthetic key presses from apps it has not approved, without an error. Open **System Settings → Privacy & Security → Accessibility** and turn on the app that runs `pocket-deck` (Terminal, iTerm or your editor), then restart `pocket-deck`.
+- **Key names.** `ctrl` in a hotkey is sent as `command` on macOS. There is no `win` key on macOS, and `playpause` is not a key name it can send. With #18 (pending), such keys return an error in the app instead of being dropped silently.
+- **App launch** uses `open -a <name>`, so set a `darwin` entry in an `app` action, for example `{"darwin": "Safari"}`.
+- **Lock** puts the display to sleep (`pmset displaysleepnow`). It locks the Mac only if *Require password after screen saver begins or display is turned off* is set to *Immediately*.
+- **Audio, media, auto-profiles and keyboard layout** are not supported on macOS yet; their controls show as unavailable.
+
 ## Architecture
 
 ```mermaid
@@ -158,8 +190,11 @@ ruff format --check .
 ruff check .
 mypy --platform linux .
 mypy --platform win32 .
+mypy --platform darwin .
 pytest -vv --tb=short
 ```
+
+See [TESTING.md](TESTING.md) for what CI proves on each operating system, what it cannot prove, and a manual check for macOS.
 
 ## Contributing
 
