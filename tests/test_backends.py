@@ -26,6 +26,7 @@ from pocket_deck.state import (
 
 
 def test_build_default_backends_selects_by_platform(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("DISPLAY", raising=False)
     monkeypatch.setattr("pocket_deck.backends.pactl_available", lambda: False)
     monkeypatch.setattr("pocket_deck.backends.jeepney_available", lambda: False)
     win = build_default_backends("Windows")

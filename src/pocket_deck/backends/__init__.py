@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from pocket_deck.backends.linux import (
     MprisMediaBackend,
     PulseAudioBackend,
+    X11ContextMonitor,
+    build_linux_monitor,
     jeepney_available,
     pactl_available,
 )
@@ -47,16 +49,18 @@ def build_default_backends(system_name: str | None = None) -> PlatformBackends:
         )
     audio: AudioBackend = NullAudioBackend()
     media: MediaBackend = NullMediaBackend()
+    monitor: ContextMonitorBackend = NullContextMonitor()
     if resolved == "linux":
         if pactl_available():
             audio = PulseAudioBackend()
         if jeepney_available():
             media = MprisMediaBackend()
+        monitor = build_linux_monitor()
     return PlatformBackends(
         audio=audio,
         media=media,
         language=NullLanguageBackend(),
-        monitor=NullContextMonitor(),
+        monitor=monitor,
     )
 
 
@@ -77,5 +81,6 @@ __all__ = [
     "WindowsContextMonitor",
     "WindowsLanguageBackend",
     "WindowsMediaBackend",
+    "X11ContextMonitor",
     "build_default_backends",
 ]

@@ -4,12 +4,14 @@ All notable changes to Pocket Deck are documented in this file.
 
 ## [Unreleased]
 
-### Changed
-- CI now also runs the quality gates, test suite and packaging smoke test on `macos-latest`, so macOS regressions surface in pull requests.
-
 ### Added
+- Linux foreground window detection (`X11ContextMonitor`) for auto-profiles. It reads the active window's title and process from the X server, works on X11 sessions and for XWayland apps, and uses `python3-xlib`, which pyautogui already pulls in on Linux and is now declared directly. Without a reachable X display it stays off as before.
 - Linux audio backend (`PulseAudioBackend`) that drives master volume, mute, microphone mute and output switching through `pactl`, so it works with PulseAudio and with PipeWire's `pipewire-pulse`. It is used automatically when `pactl` is installed; without a reachable audio server the controls stay marked unsupported. Volume steps are one relative change, capped at 100%. A CI job runs it against a real PulseAudio server with virtual devices.
 - Linux media backend (`MprisMediaBackend`) that reads the playing track and sends play/pause, next and previous to desktop players and browsers over MPRIS on the D-Bus session bus. It prefers a playing player, then a paused one. Adds `jeepney` as a Linux-only dependency.
+
+### Changed
+- Profile matching ignores a trailing `.exe` on process names, so the bundled profiles (`chrome.exe`, `firefox.exe`, `code.exe` and the rest) also match the same apps on Linux, where the process is named `chrome`, `firefox` or `code`.
+- CI now also runs the quality gates, test suite and packaging smoke test on `macos-latest`, so macOS regressions surface in pull requests.
 
 ### Fixed
 - Hotkeys on Linux and macOS now return a clear 501 "unsupported" error instead of failing silently: key names the platform cannot send (for example `win` on macOS or `volumeup` on X11) are rejected rather than dropped, and a missing X11 display or tkinter no longer raises `SystemExit`, which could stop the server. Windows behaviour is unchanged.

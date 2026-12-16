@@ -564,6 +564,7 @@ def test_unsupported_platform_controls_return_501_and_match_ws_contract(
     monkeypatch.setattr("pocket_deck.backends.pactl_available", lambda: False)
     monkeypatch.setattr("pocket_deck.backends.jeepney_available", lambda: False)
     monkeypatch.setenv("POCKET_DECK_TOKEN", TEST_TOKEN)
+    monkeypatch.delenv("DISPLAY", raising=False)
     cfg = tmp_path / "config.json"
     cfg.write_text(json.dumps(FIXTURE_CONFIG), encoding="utf-8")
 
