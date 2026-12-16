@@ -19,7 +19,7 @@ Pocket Deck pairs a mobile-first web/PWA interface (`src/pocket_deck/static/inde
 | Web UI, REST/WebSocket API, URLs, Hotkeys, App Launch | Full | Partial | Partial |
 | Live CPU & RAM Telemetry (`psutil`) | Full | Full | Full |
 | Two-Way Audio (volume, mic mute, output switch) | Full (`pycaw`) | Stub / Not yet supported | Full (PulseAudio / PipeWire via `pactl`) |
-| Media Transport (`WinRT SMTC` + `SendInput`) | Full | Stub / Not yet supported | Stub / Not yet supported |
+| Media Transport (play/pause, next, previous, now playing) | Full (`WinRT SMTC` + `SendInput`) | Stub / Not yet supported | Full (MPRIS over D-Bus via `jeepney`) |
 | Foreground Auto-Profiles (`GetForegroundWindow`) | Full | Stub / Not yet supported | Stub / Not yet supported |
 | Keyboard Layout Switcher (`GetKeyboardLayoutList` / 64-bit HKL) | Full | Stub / Not yet supported | Stub / Not yet supported |
 
@@ -52,7 +52,7 @@ flowchart LR
 - `models.py` — Pydantic v2 config & runtime state schemas (`DeckConfig`, `SystemState`, `StateEnvelope`), URL scheme allowlisting (`http`, `https`, `ms-settings`), profile matching, and cyclic macro validation.
 - `registry.py` — `CommandRegistry` routing built-in hardware commands and config-defined button actions.
 - `actions.py` — OS-level execution for `hotkey`, `url`, `app`, `lock`, and `macro` actions.
-- `backends/` — Platform abstraction (`protocols.py`) with `Windows*` implementations (`windows/` package: `audio.py`, `media.py`, `system.py`), a `pactl`-based Linux audio backend (`linux/audio.py`, used when `pactl` is on `PATH`), and honest `Null*` implementations (`null.py`) for everything else. See [docs/DESIGN.md](docs/DESIGN.md) for architecture decision records (ADRs).
+- `backends/` — Platform abstraction (`protocols.py`) with `Windows*` implementations (`windows/` package: `audio.py`, `media.py`, `system.py`), a `pactl`-based Linux audio backend (`linux/audio.py`, used when `pactl` is on `PATH`), an MPRIS media backend (`linux/media.py`), and honest `Null*` implementations (`null.py`) for everything else. See [docs/DESIGN.md](docs/DESIGN.md) for architecture decision records (ADRs).
 - `default_config.json` & `static/` — Packaged fallback configuration and offline PWA assets loaded via `importlib.resources`.
 
 ## Quick Start

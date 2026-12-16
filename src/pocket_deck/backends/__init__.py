@@ -1,7 +1,12 @@
 import platform
 from dataclasses import dataclass
 
-from pocket_deck.backends.linux import PulseAudioBackend, pactl_available
+from pocket_deck.backends.linux import (
+    MprisMediaBackend,
+    PulseAudioBackend,
+    jeepney_available,
+    pactl_available,
+)
 from pocket_deck.backends.null import (
     NullAudioBackend,
     NullContextMonitor,
@@ -41,11 +46,15 @@ def build_default_backends(system_name: str | None = None) -> PlatformBackends:
             monitor=WindowsContextMonitor(),
         )
     audio: AudioBackend = NullAudioBackend()
-    if resolved == "linux" and pactl_available():
-        audio = PulseAudioBackend()
+    media: MediaBackend = NullMediaBackend()
+    if resolved == "linux":
+        if pactl_available():
+            audio = PulseAudioBackend()
+        if jeepney_available():
+            media = MprisMediaBackend()
     return PlatformBackends(
         audio=audio,
-        media=NullMediaBackend(),
+        media=media,
         language=NullLanguageBackend(),
         monitor=NullContextMonitor(),
     )
@@ -56,6 +65,7 @@ __all__ = [
     "ContextMonitorBackend",
     "LanguageBackend",
     "MediaBackend",
+    "MprisMediaBackend",
     "NullAudioBackend",
     "NullContextMonitor",
     "NullLanguageBackend",
