@@ -23,6 +23,33 @@ Pocket Deck pairs a mobile-first web/PWA interface (`src/pocket_deck/static/inde
 | Foreground Auto-Profiles (active app and window title) | Full (`GetForegroundWindow`) | Stub / Not yet supported | X11 and XWayland apps (`_NET_ACTIVE_WINDOW`); native Wayland windows are not visible |
 | Keyboard Layout Switcher (`GetKeyboardLayoutList` / 64-bit HKL) | Full | Stub / Not yet supported | Stub / Not yet supported |
 
+### Linux and macOS status
+
+The table above shows what each platform supports. On Linux, hotkeys, URLs, app launch, audio, media and auto-profiles work, and they are checked in CI against real PulseAudio, D-Bus and X servers. On macOS, hotkeys, URLs, app launch and lock work, and they are checked in CI only so far. Keys a platform cannot send return an error in the app instead of being dropped silently.
+
+Not supported yet: macOS audio, media and foreground detection, keyboard layout switching on Linux and macOS, and per-OS defaults for the bundled buttons and profiles, which are written for Windows (for example the `win` key and Windows Terminal).
+
+### Running on Linux
+
+Run `pocket-deck` from a terminal inside your desktop session, not over SSH, so it can reach the display, the audio server and the session bus.
+
+- **X11 session for hotkeys and auto-profiles.** Hotkeys are sent through X11, and the foreground window is read from X11. On a Wayland desktop only XWayland apps receive keys and are detected, so pick the Xorg session at login (on Ubuntu: "Ubuntu on Xorg") if you rely on them.
+- **tkinter for hotkeys.** `pyautogui` needs it. Install it with your system package manager, for example `sudo apt install python3-tk` or `sudo dnf install python3-tkinter`, matching the Python version you run.
+- **`pactl` for audio**. It ships in the `pulseaudio-utils` package on Debian, Ubuntu and Fedora. It works with PulseAudio and with PipeWire through `pipewire-pulse`.
+- **D-Bus session bus for media**. Every desktop session has one. The Python client, `jeepney`, is installed automatically on Linux.
+- **X authority for auto-profiles**. Desktop sessions set `XAUTHORITY` or create `~/.Xauthority`. If the server log says foreground window detection is off, check that one of them exists.
+- **Keyboard layout switching** is not supported on Linux yet.
+
+### Running on macOS
+
+macOS support is checked in CI only so far; it has not been tested on a real Mac yet. See [TESTING.md](TESTING.md#manual-macos-check) for the manual check.
+
+- **Accessibility permission for hotkeys.** macOS drops synthetic key presses from apps it has not approved, without an error. Open **System Settings → Privacy & Security → Accessibility** and turn on the app that runs `pocket-deck` (Terminal, iTerm or your editor), then restart `pocket-deck`.
+- **Key names.** The code sends `ctrl` in a hotkey as `command` on macOS, so a `["ctrl", "t"]` button is meant to act as ⌘T. This has not been confirmed on a real Mac yet; step 7 of the [manual macOS check](TESTING.md#manual-macos-check) confirms it, so don't rely on it until someone has run that check. pyautogui has no `win` or `playpause` key on macOS, so such keys return an error in the app instead of being dropped silently.
+- **App launch** uses `open -a <name>`, so set a `darwin` entry in an `app` action, for example `{"darwin": "Safari"}`.
+- **Lock** puts the display to sleep (`pmset displaysleepnow`). It locks the Mac only if *Require password after screen saver begins or display is turned off* is set to *Immediately*.
+- **Audio, media, auto-profiles and keyboard layout** are not supported on macOS yet; their controls show as unavailable.
+
 ## Architecture
 
 ```mermaid
@@ -158,8 +185,11 @@ ruff format --check .
 ruff check .
 mypy --platform linux .
 mypy --platform win32 .
+mypy --platform darwin .
 pytest -vv --tb=short
 ```
+
+See [TESTING.md](TESTING.md) for what CI proves on each operating system, what it cannot prove, and a manual check for macOS.
 
 ## Contributing
 

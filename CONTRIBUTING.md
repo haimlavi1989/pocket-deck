@@ -25,12 +25,14 @@ mypy --platform darwin .
 pytest -vv --tb=short
 ```
 
+CI does not cover everything that matters on real hardware. [TESTING.md](TESTING.md) lists what each CI job proves, what it cannot prove, and a manual check for macOS.
+
 ## Pull Request Workflow
 
 1. Create a focused branch from `main` (e.g., `fix/...`, `feat/...`, `docs/...`, `refactor/...`).
 2. Keep changes scoped to a single concern and add or update unit tests for any behavioral change.
 3. Avoid depending on the real `config.json` or live host hardware in unit tests; use isolated temporary fixtures and mocks.
-4. Open a pull request describing **what** changed, **why**, and **how it was tested**.
+4. Open a pull request describing **what** changed, **why**, and **how it was tested**. For a change to Linux or macOS behaviour, say whether it was tried on a real machine or only in CI.
 
 ## Coding Conventions
 

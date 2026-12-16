@@ -16,6 +16,9 @@ All notable changes to Pocket Deck are documented in this file.
 ### Fixed
 - Hotkeys on Linux and macOS now return a clear 501 "unsupported" error instead of failing silently: key names the platform cannot send (for example `win` on macOS or `volumeup` on X11) are rejected rather than dropped, and a missing X11 display or tkinter no longer raises `SystemExit`, which could stop the server. Windows behaviour is unchanged.
 
+### Documentation
+- README sections on running Pocket Deck on Linux and macOS (requirements, the macOS Accessibility permission, and what is not supported yet), and a new `TESTING.md` that lists what CI proves on each OS, what it cannot prove, and a manual macOS check.
+
 ## [4.1.0] - 2026-12-11
 
 ### Added
