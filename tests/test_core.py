@@ -412,3 +412,90 @@ def test_profile_without_exe_suffix_matches_windows_process() -> None:
         }
     )
     assert cfg.resolve_profile_id("Code.exe", "") == "ide"
+
+
+def _bundled_config() -> DeckConfig:
+    raw = files("pocket_deck").joinpath("default_config.json").read_text(encoding="utf-8")
+    return DeckConfig.model_validate(json.loads(raw))
+
+
+def test_hotkey_accepts_os_map_and_rejects_bad_maps() -> None:
+    ok = ButtonConfig.model_validate(
+        {
+            "id": "snip",
+            "label": "Snip",
+            "type": "hotkey",
+            "payload": {"windows": ["win", "shift", "s"], "darwin": ["command", "shift", "4"]},
+            "hold_type": "hotkey",
+            "hold_payload": {"linux": ["printscreen"]},
+        }
+    )
+    assert ok.payload == {"windows": ["win", "shift", "s"], "darwin": ["command", "shift", "4"]}
+
+    bad_payloads: list[object] = [
+        {},
+        {"macos": ["command", "t"]},
+        {"windows": []},
+        {"windows": "ctrl+t"},
+    ]
+    for bad in bad_payloads:
+        with pytest.raises(ValidationError):
+            ButtonConfig.model_validate({"id": "b", "label": "B", "type": "hotkey", "payload": bad})
+
+    with pytest.raises(ValidationError, match="requires a list payload"):
+        ButtonConfig.model_validate(
+            {"id": "m", "label": "M", "type": "macro", "payload": {"windows": ["x"]}}
+        )
+
+
+def test_bundled_defaults_send_no_windows_key_on_macos() -> None:
+    cfg = _bundled_config()
+    hotkeys = [b for b in cfg.all_buttons().values() if b.type == "hotkey"]
+    audio_ids = {b.id for b in cfg.audio_bar}
+    for btn in hotkeys:
+        if btn.id in audio_ids:
+            continue  # handled by the audio and media backends, not by key presses
+        darwin = btn.payload.get("darwin") if isinstance(btn.payload, dict) else btn.payload
+        if darwin is not None:
+            assert isinstance(darwin, list)
+            assert "win" not in [k.lower() for k in darwin], btn.id
+
+
+def test_bundled_macos_keys_exist_in_pyautogui_macos_mapping() -> None:
+    import importlib.util
+    import re
+
+    spec = importlib.util.find_spec("pyautogui")
+    if spec is None or not spec.submodule_search_locations:
+        pytest.skip("pyautogui is not installed")
+    source = Path(next(iter(spec.submodule_search_locations)), "_pyautogui_osx.py")
+    if not source.exists():
+        pytest.skip("pyautogui macOS backend source not found")
+    block = source.read_text(encoding="utf-8").split("keyboardMapping.update({", 1)[1]
+    block = block.split("\n})", 1)[0]
+    mac_keys = set(re.findall(r"^\s+'((?:[^'\\]|\\.)+)':", block, flags=re.MULTILINE))
+
+    cfg = _bundled_config()
+    audio_ids = {b.id for b in cfg.audio_bar}
+    for btn in cfg.all_buttons().values():
+        if btn.type != "hotkey" or btn.id in audio_ids:
+            continue
+        if isinstance(btn.payload, dict):
+            keys = btn.payload.get("darwin")
+        else:
+            keys = ["command" if str(k).lower() == "ctrl" else k for k in btn.payload or []]
+        for key in keys or []:
+            assert str(key).lower() in mac_keys, f"{btn.id}: {key}"
+
+
+def test_bundled_profiles_match_macos_and_more_linux_apps() -> None:
+    cfg = _bundled_config()
+    assert cfg.resolve_profile_id("Google Chrome", "") == "browser"
+    assert cfg.resolve_profile_id("Safari", "") == "browser"
+    assert cfg.resolve_profile_id("chromium", "") == "browser"
+    assert cfg.resolve_profile_id("Code", "") == "cursor"
+    assert cfg.resolve_profile_id("codium", "") == "cursor"
+    assert cfg.resolve_profile_id("Terminal", "") == "terminal"
+    assert cfg.resolve_profile_id("iTerm2", "") == "terminal"
+    assert cfg.resolve_profile_id("gnome-terminal-server", "") == "terminal"
+    assert cfg.resolve_profile_id("konsole", "") == "terminal"

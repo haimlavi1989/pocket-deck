@@ -27,7 +27,9 @@ Pocket Deck pairs a mobile-first web/PWA interface (`src/pocket_deck/static/inde
 
 The table above shows what each platform supports. On Linux, hotkeys, URLs, app launch, audio, media and auto-profiles work, and they are checked in CI against real PulseAudio, D-Bus and X servers. On macOS, hotkeys, URLs, app launch and lock work, and they are checked in CI only so far. Keys a platform cannot send return an error in the app instead of being dropped silently.
 
-Not supported yet: macOS audio, media and foreground detection, keyboard layout switching on Linux and macOS, and per-OS defaults for the bundled buttons and profiles, which are written for Windows (for example the `win` key and Windows Terminal).
+Not supported yet: macOS audio, media and foreground detection, and keyboard layout switching on Linux and macOS.
+
+The bundled buttons and profiles have a key combination for each OS. A button that has none for the OS you run on, such as **Voice Type** outside Windows, shows an error in the app when you tap it.
 
 ### Running on Linux
 
@@ -38,6 +40,7 @@ Run `pocket-deck` from a terminal inside your desktop session, not over SSH, so 
 - **`pactl` for audio**. It ships in the `pulseaudio-utils` package on Debian, Ubuntu and Fedora. It works with PulseAudio and with PipeWire through `pipewire-pulse`.
 - **D-Bus session bus for media**. Every desktop session has one. The Python client, `jeepney`, is installed automatically on Linux.
 - **X authority for auto-profiles**. Desktop sessions set `XAUTHORITY` or create `~/.Xauthority`. If the server log says foreground window detection is off, check that one of them exists.
+- **Bundled buttons.** **Snap Left**, **Snap Right** and **Desktop** use the Super key, as GNOME and KDE do by default. **Screenshot** sends Print Screen, and the terminal profile switches tabs with Ctrl+Page Up and Ctrl+Page Down. **Voice Type** and the terminal's **Split** have no Linux shortcut.
 - **Keyboard layout switching** is not supported on Linux yet.
 
 ### Running on macOS
@@ -45,7 +48,8 @@ Run `pocket-deck` from a terminal inside your desktop session, not over SSH, so 
 macOS support is checked in CI only so far; it has not been tested on a real Mac yet. See [TESTING.md](TESTING.md#manual-macos-check) for the manual check.
 
 - **Accessibility permission for hotkeys.** macOS drops synthetic key presses from apps it has not approved, without an error. Open **System Settings → Privacy & Security → Accessibility** and turn on the app that runs `pocket-deck` (Terminal, iTerm or your editor), then restart `pocket-deck`.
-- **Key names.** The code sends `ctrl` in a hotkey as `command` on macOS, so a `["ctrl", "t"]` button is meant to act as ⌘T. This has not been confirmed on a real Mac yet; step 7 of the [manual macOS check](TESTING.md#manual-macos-check) confirms it, so don't rely on it until someone has run that check. pyautogui has no `win` or `playpause` key on macOS, so such keys return an error in the app instead of being dropped silently.
+- **Key names.** In a plain key list, the code sends `ctrl` as `command` on macOS, so a `["ctrl", "t"]` button is meant to act as ⌘T. A per-OS map (see [Configuration](#configuration)) is sent exactly as written, so use it for a shortcut that really needs Control on a Mac, such as ⌃C in a terminal. Neither has been confirmed on a real Mac yet; the [manual macOS check](TESTING.md#manual-macos-check) covers both, so don't rely on them until someone has run it. pyautogui has no `win` or `playpause` key on macOS, so such keys return an error in the app instead of being dropped silently.
+- **Bundled buttons.** **Screenshot** sends ⌃⇧⌘4 (an area to the clipboard), **Desktop** sends F11 (Show Desktop), and the browser, editor and terminal buttons use Mac shortcuts such as ⌥⌘I for developer tools and ⇧⌘] for the next terminal tab. **Voice Type**, **Snap Left** and **Snap Right** have no Mac shortcut. The browser, editor and terminal profiles already list Mac app names (Google Chrome, Safari, Terminal, iTerm2 and others), but they only switch on their own once macOS foreground detection exists.
 - **App launch** uses `open -a <name>`, so set a `darwin` entry in an `app` action, for example `{"darwin": "Safari"}`.
 - **Lock** puts the display to sleep (`pmset displaysleepnow`). It locks the Mac only if *Require password after screen saver begins or display is turned off* is set to *Immediately*.
 - **Audio, media, auto-profiles and keyboard layout** are not supported on macOS yet; their controls show as unavailable.
@@ -164,6 +168,23 @@ Or point directly to any file with `pocket-deck --config path/to/config.json`. C
   }
 }
 ```
+
+A `hotkey` payload is either a plain key list, as above, or a map with one key list per OS (`windows`, `darwin`, `linux`). A plain list is sent on every OS, with `ctrl` sent as `command` on macOS. A map is sent exactly as written for the current OS, and an OS left out of the map makes the button show an error there instead of sending something else:
+
+```json
+{
+  "id": "term_interrupt",
+  "label": "Interrupt",
+  "type": "hotkey",
+  "payload": {
+    "windows": ["ctrl", "c"],
+    "darwin": ["ctrl", "c"],
+    "linux": ["ctrl", "c"]
+  }
+}
+```
+
+If you created a `config.json` with `pocket-deck init-config` before this change, it keeps the old Windows-only keys. To get the new defaults, run `pocket-deck init-config --force`, which overwrites your changes, or copy the buttons you want from `default_config.json`.
 
 ## Security Model & Scope
 

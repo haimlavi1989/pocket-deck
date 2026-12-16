@@ -84,10 +84,12 @@
       "color": "#f59e0b",
       "layout": "wide",
       "type": "hotkey",
-      "payload": [
-        "win",
-        "h"
-      ]
+      "payload": {
+        "windows": [
+          "win",
+          "h"
+        ]
+      }
     },
     {
       "id": "snap_left",
@@ -97,10 +99,16 @@
       "color": "#2dd4bf",
       "layout": "compact",
       "type": "hotkey",
-      "payload": [
-        "win",
-        "left"
-      ]
+      "payload": {
+        "windows": [
+          "win",
+          "left"
+        ],
+        "linux": [
+          "win",
+          "left"
+        ]
+      }
     },
     {
       "id": "snap_right",
@@ -110,10 +118,16 @@
       "color": "#2dd4bf",
       "layout": "compact",
       "type": "hotkey",
-      "payload": [
-        "win",
-        "right"
-      ]
+      "payload": {
+        "windows": [
+          "win",
+          "right"
+        ],
+        "linux": [
+          "win",
+          "right"
+        ]
+      }
     },
     {
       "id": "open_terminal",
@@ -144,10 +158,19 @@
       "color": "#3b82f6",
       "layout": "compact",
       "type": "hotkey",
-      "payload": [
-        "win",
-        "d"
-      ],
+      "payload": {
+        "windows": [
+          "win",
+          "d"
+        ],
+        "darwin": [
+          "f11"
+        ],
+        "linux": [
+          "win",
+          "d"
+        ]
+      },
       "hold_label": "Task View",
       "hold_type": "hotkey",
       "hold_payload": [
@@ -176,11 +199,22 @@
       "color": "#f59e0b",
       "layout": "wide",
       "type": "hotkey",
-      "payload": [
-        "win",
-        "shift",
-        "s"
-      ]
+      "payload": {
+        "windows": [
+          "win",
+          "shift",
+          "s"
+        ],
+        "darwin": [
+          "command",
+          "ctrl",
+          "shift",
+          "4"
+        ],
+        "linux": [
+          "printscreen"
+        ]
+      }
     },
     {
       "id": "lock_pc",
@@ -204,7 +238,14 @@
         "chrome.exe",
         "msedge.exe",
         "brave.exe",
-        "firefox.exe"
+        "firefox.exe",
+        "chromium",
+        "chromium-browser",
+        "firefox-esr",
+        "Google Chrome",
+        "Safari",
+        "Brave Browser",
+        "Microsoft Edge"
       ],
       "match_titles": [],
       "buttons": [
@@ -252,10 +293,12 @@
           "color": "#f59e0b",
           "layout": "wide",
           "type": "hotkey",
-          "payload": [
-            "win",
-            "h"
-          ]
+          "payload": {
+            "windows": [
+              "win",
+              "h"
+            ]
+          }
         },
         {
           "id": "web_prev_tab",
@@ -264,11 +307,23 @@
           "color": "#2dd4bf",
           "layout": "compact",
           "type": "hotkey",
-          "payload": [
-            "ctrl",
-            "shift",
-            "tab"
-          ]
+          "payload": {
+            "windows": [
+              "ctrl",
+              "shift",
+              "tab"
+            ],
+            "darwin": [
+              "ctrl",
+              "shift",
+              "tab"
+            ],
+            "linux": [
+              "ctrl",
+              "shift",
+              "tab"
+            ]
+          }
         },
         {
           "id": "web_next_tab",
@@ -277,10 +332,20 @@
           "color": "#2dd4bf",
           "layout": "compact",
           "type": "hotkey",
-          "payload": [
-            "ctrl",
-            "tab"
-          ]
+          "payload": {
+            "windows": [
+              "ctrl",
+              "tab"
+            ],
+            "darwin": [
+              "ctrl",
+              "tab"
+            ],
+            "linux": [
+              "ctrl",
+              "tab"
+            ]
+          }
         },
         {
           "id": "web_reload",
@@ -308,9 +373,19 @@
           "color": "#a855f7",
           "layout": "compact",
           "type": "hotkey",
-          "payload": [
-            "f12"
-          ],
+          "payload": {
+            "windows": [
+              "f12"
+            ],
+            "darwin": [
+              "command",
+              "option",
+              "i"
+            ],
+            "linux": [
+              "f12"
+            ]
+          },
           "hold_label": "Address Bar",
           "hold_type": "hotkey",
           "hold_payload": [
@@ -346,11 +421,22 @@
           "color": "#f59e0b",
           "layout": "wide",
           "type": "hotkey",
-          "payload": [
-            "win",
-            "shift",
-            "s"
-          ]
+          "payload": {
+            "windows": [
+              "win",
+              "shift",
+              "s"
+            ],
+            "darwin": [
+              "command",
+              "ctrl",
+              "shift",
+              "4"
+            ],
+            "linux": [
+              "printscreen"
+            ]
+          }
         }
       ]
     },
@@ -358,7 +444,9 @@
       "label": "Dev",
       "match_processes": [
         "cursor.exe",
-        "code.exe"
+        "code.exe",
+        "code-oss",
+        "codium"
       ],
       "preferred_language": "en",
       "match_titles": [],
@@ -388,11 +476,23 @@
           "color": "#f97316",
           "layout": "wide",
           "type": "hotkey",
-          "payload": [
-            "ctrl",
-            "shift",
-            "g"
-          ]
+          "payload": {
+            "windows": [
+              "ctrl",
+              "shift",
+              "g"
+            ],
+            "darwin": [
+              "ctrl",
+              "shift",
+              "g"
+            ],
+            "linux": [
+              "ctrl",
+              "shift",
+              "g"
+            ]
+          }
         },
         {
           "id": "ide_ai_chat",
@@ -419,10 +519,20 @@
           "color": "#94a3b8",
           "layout": "compact",
           "type": "hotkey",
-          "payload": [
-            "ctrl",
-            "`"
-          ]
+          "payload": {
+            "windows": [
+              "ctrl",
+              "`"
+            ],
+            "darwin": [
+              "ctrl",
+              "`"
+            ],
+            "linux": [
+              "ctrl",
+              "`"
+            ]
+          }
         },
         {
           "id": "ide_comment",
@@ -498,11 +608,22 @@
           "color": "#ec4899",
           "layout": "wide",
           "type": "hotkey",
-          "payload": [
-            "win",
-            "shift",
-            "s"
-          ]
+          "payload": {
+            "windows": [
+              "win",
+              "shift",
+              "s"
+            ],
+            "darwin": [
+              "command",
+              "ctrl",
+              "shift",
+              "4"
+            ],
+            "linux": [
+              "printscreen"
+            ]
+          }
         }
       ]
     },
@@ -512,7 +633,17 @@
         "windowsterminal.exe",
         "pwsh.exe",
         "powershell.exe",
-        "cmd.exe"
+        "cmd.exe",
+        "gnome-terminal-server",
+        "konsole",
+        "xfce4-terminal",
+        "kitty",
+        "alacritty",
+        "wezterm-gui",
+        "tilix",
+        "xterm",
+        "Terminal",
+        "iTerm2"
       ],
       "preferred_language": "en",
       "match_titles": [],
@@ -524,11 +655,22 @@
           "color": "#10b981",
           "layout": "wide",
           "type": "hotkey",
-          "payload": [
-            "ctrl",
-            "shift",
-            "t"
-          ]
+          "payload": {
+            "windows": [
+              "ctrl",
+              "shift",
+              "t"
+            ],
+            "darwin": [
+              "command",
+              "t"
+            ],
+            "linux": [
+              "ctrl",
+              "shift",
+              "t"
+            ]
+          }
         },
         {
           "id": "term_split",
@@ -537,11 +679,17 @@
           "color": "#38bdf8",
           "layout": "wide",
           "type": "hotkey",
-          "payload": [
-            "alt",
-            "shift",
-            "="
-          ],
+          "payload": {
+            "windows": [
+              "alt",
+              "shift",
+              "="
+            ],
+            "darwin": [
+              "command",
+              "d"
+            ]
+          },
           "hold_label": "Close Pane",
           "hold_type": "hotkey",
           "hold_payload": [
@@ -557,10 +705,20 @@
           "color": "#f43f5e",
           "layout": "wide",
           "type": "hotkey",
-          "payload": [
-            "ctrl",
-            "c"
-          ]
+          "payload": {
+            "windows": [
+              "ctrl",
+              "c"
+            ],
+            "darwin": [
+              "ctrl",
+              "c"
+            ],
+            "linux": [
+              "ctrl",
+              "c"
+            ]
+          }
         },
         {
           "id": "term_clear",
@@ -569,10 +727,20 @@
           "color": "#94a3b8",
           "layout": "compact",
           "type": "hotkey",
-          "payload": [
-            "ctrl",
-            "l"
-          ]
+          "payload": {
+            "windows": [
+              "ctrl",
+              "l"
+            ],
+            "darwin": [
+              "ctrl",
+              "l"
+            ],
+            "linux": [
+              "ctrl",
+              "l"
+            ]
+          }
         },
         {
           "id": "term_find",
@@ -581,11 +749,22 @@
           "color": "#06b6d4",
           "layout": "compact",
           "type": "hotkey",
-          "payload": [
-            "ctrl",
-            "shift",
-            "f"
-          ]
+          "payload": {
+            "windows": [
+              "ctrl",
+              "shift",
+              "f"
+            ],
+            "darwin": [
+              "command",
+              "f"
+            ],
+            "linux": [
+              "ctrl",
+              "shift",
+              "f"
+            ]
+          }
         },
         {
           "id": "term_prev",
@@ -594,11 +773,22 @@
           "color": "#2dd4bf",
           "layout": "compact",
           "type": "hotkey",
-          "payload": [
-            "ctrl",
-            "shift",
-            "tab"
-          ]
+          "payload": {
+            "windows": [
+              "ctrl",
+              "shift",
+              "tab"
+            ],
+            "darwin": [
+              "command",
+              "shift",
+              "["
+            ],
+            "linux": [
+              "ctrl",
+              "pageup"
+            ]
+          }
         },
         {
           "id": "term_next",
@@ -607,10 +797,21 @@
           "color": "#2dd4bf",
           "layout": "compact",
           "type": "hotkey",
-          "payload": [
-            "ctrl",
-            "tab"
-          ]
+          "payload": {
+            "windows": [
+              "ctrl",
+              "tab"
+            ],
+            "darwin": [
+              "command",
+              "shift",
+              "]"
+            ],
+            "linux": [
+              "ctrl",
+              "pagedown"
+            ]
+          }
         },
         {
           "id": "term_cursor",
@@ -641,11 +842,22 @@
           "color": "#f59e0b",
           "layout": "wide",
           "type": "hotkey",
-          "payload": [
-            "win",
-            "shift",
-            "s"
-          ]
+          "payload": {
+            "windows": [
+              "win",
+              "shift",
+              "s"
+            ],
+            "darwin": [
+              "command",
+              "ctrl",
+              "shift",
+              "4"
+            ],
+            "linux": [
+              "printscreen"
+            ]
+          }
         }
       ]
     }
