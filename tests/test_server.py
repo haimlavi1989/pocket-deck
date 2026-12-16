@@ -561,6 +561,8 @@ def test_app_settings_is_frozen() -> None:
 def test_unsupported_platform_controls_return_501_and_match_ws_contract(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr("pocket_deck.backends.pactl_available", lambda: False)
+    monkeypatch.setattr("pocket_deck.backends.jeepney_available", lambda: False)
     monkeypatch.setenv("POCKET_DECK_TOKEN", TEST_TOKEN)
     monkeypatch.delenv("DISPLAY", raising=False)
     cfg = tmp_path / "config.json"
@@ -951,3 +953,22 @@ def test_frontend_backend_contract() -> None:
 def test_trigger_invalid_mode_returns_422(client: TestClient) -> None:
     res = client.post("/api/trigger/open_gemini?mode=invalid", headers=AUTH_HEADERS)
     assert res.status_code == 422
+
+
+def test_hotkey_without_keyboard_simulation_returns_501_and_server_keeps_serving(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from pocket_deck import actions
+    from pocket_deck.backends.protocols import UnsupportedPlatformError
+
+    def broken_loader() -> Any:
+        raise UnsupportedPlatformError("Keyboard simulation is not available on this host.")
+
+    monkeypatch.setattr(actions, "OS_NAME", "linux")
+    monkeypatch.setattr(actions, "_get_pyautogui", broken_loader)
+
+    res = client.post("/api/trigger/ide_palette", headers=AUTH_HEADERS)
+    assert res.status_code == 501
+    assert "Keyboard simulation is not available" in res.json()["detail"]
+
+    assert client.get("/api/state", headers=AUTH_HEADERS).status_code == 200

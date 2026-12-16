@@ -3,10 +3,12 @@ import asyncio
 import pytest
 
 from pocket_deck.backends import (
+    MprisMediaBackend,
     NullAudioBackend,
     NullContextMonitor,
     NullLanguageBackend,
     NullMediaBackend,
+    PulseAudioBackend,
     UnsupportedPlatformError,
     WindowsAudioBackend,
     WindowsContextMonitor,
@@ -25,6 +27,8 @@ from pocket_deck.state import (
 
 def test_build_default_backends_selects_by_platform(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("DISPLAY", raising=False)
+    monkeypatch.setattr("pocket_deck.backends.pactl_available", lambda: False)
+    monkeypatch.setattr("pocket_deck.backends.jeepney_available", lambda: False)
     win = build_default_backends("Windows")
     assert isinstance(win.audio, WindowsAudioBackend)
     assert isinstance(win.media, WindowsMediaBackend)
@@ -91,3 +95,19 @@ def test_null_backends_report_unsupported_and_raise_on_mutations() -> None:
     assert isinstance(telemetry, TelemetryState)
     assert 0 <= telemetry.cpu_percent <= 100
     assert 0 <= telemetry.ram_percent <= 100
+
+
+def test_build_default_backends_uses_pactl_on_linux_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("pocket_deck.backends.pactl_available", lambda: True)
+
+    assert isinstance(build_default_backends("Linux").audio, PulseAudioBackend)
+    assert isinstance(build_default_backends("Darwin").audio, NullAudioBackend)
+    assert isinstance(build_default_backends("Windows").audio, WindowsAudioBackend)
+
+
+def test_build_default_backends_uses_mpris_on_linux_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("pocket_deck.backends.jeepney_available", lambda: True)
+
+    assert isinstance(build_default_backends("Linux").media, MprisMediaBackend)
+    assert isinstance(build_default_backends("Darwin").media, NullMediaBackend)
+    assert isinstance(build_default_backends("Windows").media, WindowsMediaBackend)
