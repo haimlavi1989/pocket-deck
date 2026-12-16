@@ -75,6 +75,46 @@ jobs:
           pocket-deck --help
           python "${{ github.workspace }}/scripts/smoke_wheel.py"
 
+  linux-audio-integration:
+    # Runs the Linux audio backend against a real PulseAudio server with virtual devices.
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install PulseAudio
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils
+
+      - name: Start PulseAudio with two virtual outputs and a virtual microphone
+        run: |
+          cat > "$RUNNER_TEMP/pa.pa" <<'PA'
+          load-module module-native-protocol-unix
+          load-module module-null-sink sink_name=speakers sink_properties=device.description=Speakers
+          load-module module-null-sink sink_name=headphones sink_properties=device.description=Headphones
+          load-module module-null-source source_name=mic description=Mic
+          set-default-sink speakers
+          set-default-source mic
+          PA
+          pulseaudio -n -F "$RUNNER_TEMP/pa.pa" --exit-idle-time=-1 --daemonize=yes
+          pactl info
+
+      - name: Install package
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Run Linux audio integration test
+        env:
+          POCKET_DECK_PULSE_TESTS: "1"
+        run: pytest -vv -rs tests/test_linux_audio.py
+
   dependency-audit:
     runs-on: ubuntu-latest
     continue-on-error: true
