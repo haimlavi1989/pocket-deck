@@ -250,3 +250,48 @@ def test_run_hotkey_windows_fallback_does_not_check_key_mapping(
     actions._run_hotkey(["volumeup"])
 
     fake.hotkey.assert_called_once_with("volumeup")
+
+
+def test_run_hotkey_os_map_sends_keys_as_written_on_macos(monkeypatch: pytest.MonkeyPatch) -> None:
+    # An OS map is literal: a macOS shortcut that really needs Control (Ctrl+C in a
+    # terminal) must not be turned into Command+C, which is Copy.
+    monkeypatch.setattr(actions, "OS_NAME", "darwin")
+    fake = _fake_pyautogui({"ctrl": 59, "command": 55, "c": 8})
+    monkeypatch.setattr(actions, "_get_pyautogui", lambda: fake)
+
+    actions._run_hotkey({"windows": ["ctrl", "c"], "darwin": ["ctrl", "c"]})
+
+    fake.hotkey.assert_called_once_with("ctrl", "c")
+
+
+def test_run_hotkey_os_map_picks_the_current_os(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(actions, "OS_NAME", "linux")
+    fake = _fake_pyautogui({"ctrl": 37, "pagedown": 117, "command": None})
+    monkeypatch.setattr(actions, "_get_pyautogui", lambda: fake)
+
+    actions._run_hotkey({"darwin": ["command", "]"], "linux": ["ctrl", "pagedown"]})
+
+    fake.hotkey.assert_called_once_with("ctrl", "pagedown")
+
+
+def test_run_hotkey_os_map_uses_native_path_on_windows(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(actions, "OS_NAME", "windows")
+    native = MagicMock()
+    monkeypatch.setattr(actions, "_win_native_hotkey", native)
+
+    actions._run_hotkey({"windows": ["Win", "D"], "linux": ["win", "d"]})
+
+    native.assert_called_once_with(["win", "d"])
+
+
+def test_run_hotkey_os_map_without_current_os_is_unsupported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(actions, "OS_NAME", "darwin")
+    fake = _fake_pyautogui({})
+    monkeypatch.setattr(actions, "_get_pyautogui", lambda: fake)
+
+    with pytest.raises(UnsupportedPlatformError, match="no key combination for darwin"):
+        actions._run_hotkey({"windows": ["win", "h"]})
+
+    fake.hotkey.assert_not_called()

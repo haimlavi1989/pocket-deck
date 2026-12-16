@@ -11,6 +11,9 @@ def _process_key(name: str) -> str:
 
 ActionType = Literal["hotkey", "url", "app", "lock", "macro", "language"]
 ALLOWED_URL_SCHEMES = frozenset({"http", "https", "ms-settings"})
+# Keys of a per-OS payload map, matching ``platform.system().lower()``.
+PLATFORM_KEYS = frozenset({"windows", "darwin", "linux"})
+ActionPayload = list[str] | dict[str, str] | dict[str, list[str]] | str | None
 
 
 class GridConfig(BaseModel):
@@ -30,21 +33,24 @@ class ButtonConfig(BaseModel):
     color: str = Field(default="#38bdf8", pattern=r"^#[0-9a-fA-F]{6}$")
     layout: Literal["wide", "compact"] | None = None
     type: ActionType
-    payload: list[str] | dict[str, str] | str | None = None
+    payload: ActionPayload = None
     hold_label: str | None = Field(default=None, max_length=24)
     hold_type: ActionType | None = None
-    hold_payload: list[str] | dict[str, str] | str | None = None
+    hold_payload: ActionPayload = None
     hold_only: bool = False
 
     def _validate_action_spec(
         self,
         action_type: ActionType,
-        action_payload: list[str] | dict[str, str] | str | None,
+        action_payload: ActionPayload,
         label_prefix: str = "",
     ) -> None:
-        if action_type in {"hotkey", "macro"} and not isinstance(action_payload, list):
+        if action_type == "hotkey" and isinstance(action_payload, dict):
+            self._validate_hotkey_os_map(action_payload, label_prefix)
+        elif action_type in {"hotkey", "macro"} and not isinstance(action_payload, list):
             raise ValueError(
                 f"Button '{self.id}' {label_prefix}type '{action_type}' requires a list payload"
+                + (" or an OS map" if action_type == "hotkey" else "")
             )
         if action_type == "url":
             if not isinstance(action_payload, str) or not action_payload.strip():
@@ -73,6 +79,22 @@ class ButtonConfig(BaseModel):
             raise ValueError(
                 f"Button '{self.id}' {label_prefix}type 'language' requires null or a language code"
             )
+
+    def _validate_hotkey_os_map(
+        self, payload: dict[str, str] | dict[str, list[str]], label_prefix: str
+    ) -> None:
+        prefix = f"Button '{self.id}' {label_prefix}type 'hotkey'"
+        if not payload:
+            raise ValueError(f"{prefix} OS map needs at least one of: windows, darwin, linux")
+        unknown = sorted(set(payload) - PLATFORM_KEYS)
+        if unknown:
+            raise ValueError(
+                f"{prefix} OS map has unknown key(s) {', '.join(unknown)};"
+                " use windows, darwin or linux"
+            )
+        for os_key, keys in payload.items():
+            if not isinstance(keys, list) or not keys:
+                raise ValueError(f"{prefix} OS map entry '{os_key}' must be a non-empty key list")
 
     @model_validator(mode="after")
     def validate_payload_shape(self) -> "ButtonConfig":

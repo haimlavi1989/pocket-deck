@@ -109,9 +109,24 @@ def _win_native_hotkey(keys: list[str]) -> None:
 
 
 def _run_hotkey(payload: Any) -> None:
+    # A list is portable: on macOS its "ctrl" is sent as "command", so ["ctrl", "t"] acts
+    # as Cmd+T. An OS map ({"windows": [...], "darwin": [...], "linux": [...]}) is sent
+    # exactly as written for the current OS, which is how a macOS shortcut that really
+    # needs Control (Ctrl+C in a terminal, Ctrl+Tab in a browser) is expressed.
+    if isinstance(payload, dict):
+        os_keys = payload.get(OS_NAME)
+        if os_keys is None:
+            raise UnsupportedPlatformError(f"This shortcut has no key combination for {OS_NAME}")
+        if not isinstance(os_keys, list) or not os_keys:
+            raise ValueError(f"Hotkey payload for {OS_NAME} must be a list of key names")
+        _send_keys([str(k) for k in os_keys], translate_ctrl=False)
+        return
     if not isinstance(payload, list):
-        raise ValueError("Hotkey payload must be a list of key names")
-    keys = [str(k) for k in payload]
+        raise ValueError("Hotkey payload must be a list of key names or an OS map")
+    _send_keys([str(k) for k in payload], translate_ctrl=True)
+
+
+def _send_keys(keys: list[str], *, translate_ctrl: bool) -> None:
     normalized = [k.lower() for k in keys]
 
     if OS_NAME == "windows":
@@ -124,7 +139,8 @@ def _run_hotkey(payload: Any) -> None:
             return
 
     pyautogui = _get_pyautogui()
-    mapped = [("command" if k.lower() == "ctrl" and OS_NAME == "darwin" else k) for k in keys]
+    translate = translate_ctrl and OS_NAME == "darwin"
+    mapped = [("command" if translate and k.lower() == "ctrl" else k) for k in keys]
     if OS_NAME != "windows":
         missing = _unsupported_keys(pyautogui, mapped)
         if missing:

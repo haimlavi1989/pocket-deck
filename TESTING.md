@@ -36,14 +36,15 @@ About 10 minutes on any Mac with Python 3.11 or newer. Note the macOS version, t
 1. **Install.** Clone the repository, create a virtual environment and run `pip install -e .`. Expected: the install finishes without errors (it pulls in `pyobjc` for keyboard control).
 2. **Start.** Run `pocket-deck --host 0.0.0.0 --port 8000` from Terminal. Expected: a QR code and no traceback.
 3. **Pair.** Scan the QR code from a phone on the same Wi-Fi. Expected: the deck loads, and CPU and RAM numbers move.
-4. **Prepare a Mac hotkey.** The bundled buttons use Windows keys. Run `pocket-deck init-config`, open the `config.json` path it prints, and change the `payload` of the `snap_left` button to `["ctrl", "t"]`. Save the file; the server picks it up without a restart.
+4. **Prepare a plain-list hotkey.** The bundled buttons use per-OS key maps, which are sent as written, so this step tests the other path, where `ctrl` in a plain list is sent as `command`. Run `pocket-deck init-config`, open the `config.json` path it prints, and change the `payload` of the `snap_left` button to `["ctrl", "t"]`. Save the file; the server picks it up without a restart.
 5. **Hotkey without permission.** Open Safari or Chrome, then tap **Snap Left** on the phone. Expected: no new tab, because macOS drops the key until Terminal has Accessibility permission. Note whether macOS shows a permission prompt.
 6. **Grant permission.** Open **System Settings → Privacy & Security → Accessibility**, turn on **Terminal**, then stop and restart `pocket-deck`.
 7. **Hotkey with permission.** With the browser in front, tap **Snap Left** again. Expected: a new tab opens. This is the step that confirms `ctrl` is sent as `command`, which the code does but nobody has seen on a real Mac yet. If no tab opens, or a different shortcut fires (for example Control+T), note exactly what happened.
-8. **Windows-only key.** Tap **Desktop** (`win+d`). Expected: the app shows an error that the key cannot be sent on this platform, and nothing else happens.
-9. **URL and app.** Tap **Gemini**. Expected: it opens in the default browser. Tap **Terminal**. Expected: Terminal comes to the front or opens.
-10. **Unsupported panels.** Expected: the volume fader, mic, output switch and media controls show as unavailable or disabled, and nothing crashes.
-11. **Lock.** Hold **Lock PC**. Expected: the display goes to sleep.
-12. **Stability.** Leave the server running for two minutes while using the deck. Expected: no traceback in Terminal.
+8. **Button with no Mac shortcut.** Tap **Voice Type**. Expected: the app shows an error that the shortcut has no key combination for darwin, and nothing else happens.
+9. **Bundled Mac shortcuts.** Tap **Screenshot**. Expected: the crosshair for an area screenshot appears; press Esc to cancel. Tap **Desktop**. Expected: the windows move aside and show the desktop. If F11 changes the volume instead, or Show Desktop is set to another key, note what happened.
+10. **URL and app.** Tap **Gemini**. Expected: it opens in the default browser. Tap **Terminal**. Expected: Terminal comes to the front or opens.
+11. **Unsupported panels.** Expected: the volume fader, mic, output switch and media controls show as unavailable or disabled, and nothing crashes.
+12. **Lock.** Hold **Lock PC**. Expected: the display goes to sleep.
+13. **Stability.** Leave the server running for two minutes while using the deck. Expected: no traceback in Terminal.
 
 Send the results as a comment on the pull request or an issue, with the Terminal output of any step that failed.
