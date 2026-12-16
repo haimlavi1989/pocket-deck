@@ -11,6 +11,9 @@ All notable changes to Pocket Deck are documented in this file.
 - Linux audio backend (`PulseAudioBackend`) that drives master volume, mute, microphone mute and output switching through `pactl`, so it works with PulseAudio and with PipeWire's `pipewire-pulse`. It is used automatically when `pactl` is installed; without a reachable audio server the controls stay marked unsupported. Volume steps are one relative change, capped at 100%. A CI job runs it against a real PulseAudio server with virtual devices.
 - Linux media backend (`MprisMediaBackend`) that reads the playing track and sends play/pause, next and previous to desktop players and browsers over MPRIS on the D-Bus session bus. It prefers a playing player, then a paused one. Adds `jeepney` as a Linux-only dependency.
 
+### Fixed
+- Hotkeys on Linux and macOS now return a clear 501 "unsupported" error instead of failing silently: key names the platform cannot send (for example `win` on macOS or `volumeup` on X11) are rejected rather than dropped, and a missing X11 display or tkinter no longer raises `SystemExit`, which could stop the server. Windows behaviour is unchanged.
+
 ## [4.1.0] - 2026-12-11
 
 ### Added
