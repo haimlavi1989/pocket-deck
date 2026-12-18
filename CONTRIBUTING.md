@@ -12,6 +12,15 @@ Thanks for your interest in contributing to Pocket Deck.
 pip install -e ".[dev]"
 ```
 
+4. Install the git hooks, so fast checks run on every commit:
+
+```bash
+pip install pre-commit
+pre-commit install
+```
+
+The hooks run Ruff (Python lint and format), Biome (web UI JavaScript lint and format) and basic file checks. Run them on everything with `pre-commit run --all-files`. mypy and the test suite are slower, so they stay in CI and in the checks below.
+
 ## Local Quality Gates
 
 All pull requests are verified by GitHub Actions on Linux, Windows and macOS (Python 3.11 and 3.12). Run the same checks locally before pushing:

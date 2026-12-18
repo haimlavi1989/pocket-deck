@@ -36,7 +36,7 @@
   let statePollTimer = null;
 
   const keycapEls = [];
-  let currentSlotButtons = new Array(GRID_SLOTS).fill(null);
+  const currentSlotButtons = new Array(GRID_SLOTS).fill(null);
 
   /* ========================================================================
      1. WEB AUDIO SYNTHESIZED MECHANICAL SFX
@@ -112,12 +112,12 @@
   const EQ_MODES = ["SKYLINE", "WAVE", "MATRIX", "OFF"];
   const EQ_COLS = 24;
   const EQ_BAND_WEIGHTS = [
-    0.46, 0.56, 0.68, 0.78, 0.72, 0.92, 0.98, 1.00, 0.94, 0.80, 0.70, 0.84,
-    0.72, 0.80, 0.86, 0.66, 0.56, 0.60, 0.52, 0.48, 0.54, 0.46, 0.38, 0.34,
+    0.46, 0.56, 0.68, 0.78, 0.72, 0.92, 0.98, 1.0, 0.94, 0.8, 0.7, 0.84, 0.72, 0.8, 0.86, 0.66,
+    0.56, 0.6, 0.52, 0.48, 0.54, 0.46, 0.38, 0.34,
   ];
   const EQ_BAND_PHASES = [
-    0.0, 0.5, 1.1, 1.8, 0.4, 1.4, 2.2, 0.8, 1.6, 2.4, 0.3, 1.0,
-    1.9, 0.7, 1.5, 2.6, 0.5, 1.3, 2.1, 0.9, 1.7, 2.5, 0.6, 1.4,
+    0.0, 0.5, 1.1, 1.8, 0.4, 1.4, 2.2, 0.8, 1.6, 2.4, 0.3, 1.0, 1.9, 0.7, 1.5, 2.6, 0.5, 1.3, 2.1,
+    0.9, 1.7, 2.5, 0.6, 1.4,
   ];
   const eqBarLevels = new Float32Array(EQ_COLS);
   const eqMatrixGlow = new Float32Array(EQ_COLS);
@@ -164,12 +164,12 @@
   function isEqActive() {
     return Boolean(
       eqMode !== "OFF" &&
-      audioSupported &&
-      mediaSupported &&
-      isStreamLive &&
-      !isMuted &&
-      currentVolume > 0 &&
-      !document.hidden
+        audioSupported &&
+        mediaSupported &&
+        isStreamLive &&
+        !isMuted &&
+        currentVolume > 0 &&
+        !document.hidden,
     );
   }
 
@@ -191,13 +191,13 @@
 
   function getEqSpectrumGradient(ctx, w) {
     const grad = ctx.createLinearGradient(0, 0, w, 0);
-    grad.addColorStop(0.00, "#22D3EE");
+    grad.addColorStop(0.0, "#22D3EE");
     grad.addColorStop(0.32, "#34D399");
     grad.addColorStop(0.55, "#38BDF8");
     grad.addColorStop(0.68, "#3B82F6");
     grad.addColorStop(0.82, "#6366F1");
     grad.addColorStop(0.92, "#8B5CF6");
-    grad.addColorStop(1.00, "#7C3AED");
+    grad.addColorStop(1.0, "#7C3AED");
     return grad;
   }
 
@@ -241,9 +241,8 @@
 
         if (pxH > 6) {
           const normX = i / (EQ_COLS - 1);
-          ctx.fillStyle = normX > 0.20 && normX < 0.46
-            ? "rgba(167, 243, 208, 0.92)"
-            : "rgba(248, 250, 252, 0.55)";
+          ctx.fillStyle =
+            normX > 0.2 && normX < 0.46 ? "rgba(167, 243, 208, 0.92)" : "rgba(248, 250, 252, 0.55)";
           ctx.fillRect(x, y, barW, 1.5);
         }
       } else {
@@ -261,8 +260,8 @@
     const spectrumGrad = getEqSpectrumGradient(ctx, w);
 
     const layers = [
-      { alpha: active ? 0.28 : 0.10, freq: 3.2, speed: 0.85, shift: 1.4, width: 1.5 },
-      { alpha: active ? 0.94 : 0.20, freq: 4.2, speed: 1.10, shift: 0.0, width: 2.1 },
+      { alpha: active ? 0.28 : 0.1, freq: 3.2, speed: 0.85, shift: 1.4, width: 1.5 },
+      { alpha: active ? 0.94 : 0.2, freq: 4.2, speed: 1.1, shift: 0.0, width: 2.1 },
     ];
 
     for (const layer of layers) {
@@ -368,11 +367,11 @@
 
     if (active) {
       eqGrooveTime += reducedMotion ? 0 : dt * 3.0;
-      eqWaveAmp += (1 - eqWaveAmp) * 0.10;
+      eqWaveAmp += (1 - eqWaveAmp) * 0.1;
 
       const beatPhase = (eqGrooveTime * 1.47) % (Math.PI * 2);
-      const kickPulse = Math.pow(Math.max(0, Math.sin(beatPhase)), 3);
-      const offBeat = Math.pow(Math.max(0, Math.sin(beatPhase * 2 + 1.15)), 2) * 0.50;
+      const kickPulse = Math.max(0, Math.sin(beatPhase)) ** 3;
+      const offBeat = Math.max(0, Math.sin(beatPhase * 2 + 1.15)) ** 2 * 0.5;
 
       for (let i = 0; i < EQ_COLS; i++) {
         const weight = EQ_BAND_WEIGHTS[i];
@@ -380,7 +379,7 @@
         const groove = reducedMotion
           ? 0.58
           : 0.28 +
-            0.46 * Math.pow(0.5 + 0.5 * Math.sin(eqGrooveTime * (0.9 + (i % 4) * 0.17) + ph), 1.65) +
+            0.46 * (0.5 + 0.5 * Math.sin(eqGrooveTime * (0.9 + (i % 4) * 0.17) + ph)) ** 1.65 +
             (i > 3 && i < 12 ? kickPulse * 0.44 : offBeat * 0.36);
 
         const target = Math.min(1, groove * weight) * volNorm;
@@ -391,9 +390,9 @@
         else eqMatrixGlow[i] = Math.max(eqBarLevels[i], eqMatrixGlow[i] - 0.015);
       }
     } else {
-      eqWaveAmp += (0 - eqWaveAmp) * 0.10;
+      eqWaveAmp += (0 - eqWaveAmp) * 0.1;
       for (let i = 0; i < EQ_COLS; i++) {
-        eqBarLevels[i] += (0 - eqBarLevels[i]) * 0.10;
+        eqBarLevels[i] += (0 - eqBarLevels[i]) * 0.1;
         eqMatrixGlow[i] = Math.max(0, eqMatrixGlow[i] - 0.02);
       }
     }
@@ -731,17 +730,23 @@
   function renderProfileOLED(animate = true) {
     const buttons = getActiveButtons();
     const tabs = document.querySelectorAll("#deck-tabs .deck-tab");
-    tabs.forEach((t) => t.classList.toggle("active", t.dataset.profile === activeProfileKey));
+    tabs.forEach((t) => {
+      t.classList.toggle("active", t.dataset.profile === activeProfileKey);
+    });
 
     if (!animate) {
       for (let i = 0; i < GRID_SLOTS; i++) paintKeycapSlot(i, buttons[i] || null);
       return;
     }
 
-    keycapEls.forEach((btn) => btn.querySelector(".key-oled")?.classList.add("is-swapping"));
+    keycapEls.forEach((btn) => {
+      btn.querySelector(".key-oled")?.classList.add("is-swapping");
+    });
     setTimeout(() => {
       for (let i = 0; i < GRID_SLOTS; i++) paintKeycapSlot(i, buttons[i] || null);
-      keycapEls.forEach((btn) => btn.querySelector(".key-oled")?.classList.remove("is-swapping"));
+      keycapEls.forEach((btn) => {
+        btn.querySelector(".key-oled")?.classList.remove("is-swapping");
+      });
     }, 120);
   }
 
@@ -883,10 +888,7 @@
   }
 
   function syncProfilePinIcon(isPinned) {
-    setLucideIcon(
-      document.getElementById("profile-icon-wrap"),
-      isPinned ? "pin" : "pin-off"
-    );
+    setLucideIcon(document.getElementById("profile-icon-wrap"), isPinned ? "pin" : "pin-off");
   }
 
   function applyContextState(ctx) {
@@ -922,7 +924,10 @@
   function formatAudioDeviceName(rawName) {
     const raw = String(rawName || "").trim();
     if (!raw) return "OUTPUT";
-    const stripped = raw.replace(/\s*\([^)]*\)\s*/g, " ").replace(/\s+/g, " ").trim();
+    const stripped = raw
+      .replace(/\s*\([^)]*\)\s*/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
     const candidate = stripped || raw;
     const lower = candidate.toLowerCase();
     if (lower.includes("headphone") || lower.includes("headset") || lower.includes("earphone")) {
@@ -1074,7 +1079,10 @@
       if (resolved === mediaExpectedLive) {
         mediaExpectedLive = null;
         mediaLockUntil = 0;
-        if (mediaLockTimer) { clearTimeout(mediaLockTimer); mediaLockTimer = null; }
+        if (mediaLockTimer) {
+          clearTimeout(mediaLockTimer);
+          mediaLockTimer = null;
+        }
         syncStreamButtonVisual(resolved);
       }
       return;
@@ -1082,7 +1090,10 @@
 
     mediaExpectedLive = null;
     mediaLockUntil = 0;
-    if (mediaLockTimer) { clearTimeout(mediaLockTimer); mediaLockTimer = null; }
+    if (mediaLockTimer) {
+      clearTimeout(mediaLockTimer);
+      mediaLockTimer = null;
+    }
     syncStreamButtonVisual(resolved);
   }
 
@@ -1215,7 +1226,7 @@
         sfxTick(false);
         scheduleVolumeSend(next);
       },
-      { passive: false }
+      { passive: false },
     );
 
     track.addEventListener("keydown", (e) => {
@@ -1322,7 +1333,9 @@
   function setupBindings() {
     document.getElementById("profile-pill")?.addEventListener("click", toggleProfilePin);
     document.getElementById("btn-telemetry")?.addEventListener("click", toggleTelemetryDrawer);
-    document.getElementById("drawer-backdrop")?.addEventListener("click", () => setTelemetryDrawerOpen(false));
+    document
+      .getElementById("drawer-backdrop")
+      ?.addEventListener("click", () => setTelemetryDrawerOpen(false));
     document.getElementById("btn-auth")?.addEventListener("click", openAuthModal);
     document.getElementById("btn-auth-cancel")?.addEventListener("click", closeAuthModal);
     document.getElementById("btn-auth-submit")?.addEventListener("click", savePairingToken);
@@ -1333,7 +1346,8 @@
     });
 
     document.getElementById("btn-fullscreen")?.addEventListener("click", () => {
-      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+      if (!document.fullscreenElement)
+        document.documentElement.requestFullscreen?.().catch(() => {});
       else document.exitFullscreen?.().catch(() => {});
     });
 
@@ -1411,7 +1425,10 @@
         if (payload === null) {
           mediaExpectedLive = null;
           mediaLockUntil = 0;
-          if (mediaLockTimer) { clearTimeout(mediaLockTimer); mediaLockTimer = null; }
+          if (mediaLockTimer) {
+            clearTimeout(mediaLockTimer);
+            mediaLockTimer = null;
+          }
           syncStreamButtonVisual(prevLive);
           return;
         }
@@ -1421,7 +1438,10 @@
           if (backendLive === expectedNext) {
             mediaExpectedLive = null;
             mediaLockUntil = 0;
-            if (mediaLockTimer) { clearTimeout(mediaLockTimer); mediaLockTimer = null; }
+            if (mediaLockTimer) {
+              clearTimeout(mediaLockTimer);
+              mediaLockTimer = null;
+            }
           }
         }
       } finally {
@@ -1533,7 +1553,9 @@
             osc.connect(gain);
             gain.connect(dest);
             osc.start();
-            dest.stream.getAudioTracks().forEach((track) => stream.addTrack(track));
+            dest.stream.getAudioTracks().forEach((track) => {
+              stream.addTrack(track);
+            });
           }
 
           const video = document.createElement("video");

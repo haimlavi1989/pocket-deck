@@ -16,6 +16,9 @@ All notable changes to Pocket Deck are documented in this file.
 ### Fixed
 - Hotkeys on Linux and macOS now return a clear 501 "unsupported" error instead of failing silently: key names the platform cannot send (for example `win` on macOS or `volumeup` on X11) are rejected rather than dropped, and a missing X11 display or tkinter no longer raises `SystemExit`, which could stop the server. Windows behaviour is unchanged.
 
+### Development
+- pre-commit hooks for fast checks on every commit: Ruff lint and format for Python, Biome lint and format for the web UI JavaScript (`biome.json`, vendored files excluded), and basic YAML, JSON and TOML checks. `app.js` was formatted once with Biome, and four `forEach` callbacks now use a block body instead of returning a value. mypy and tests stay in CI.
+
 ### Documentation
 - README sections on running Pocket Deck on Linux and macOS (requirements, the macOS Accessibility permission, and what is not supported yet), and a new `TESTING.md` that lists what CI proves on each OS, what it cannot prove, and a manual macOS check.
 
